@@ -89,3 +89,5 @@ Thumbs.db
 /app/tools/*before*
 /app/tools/*phase*
 /app/workspace/*.pre-*
+
+/frontend/release-staging/

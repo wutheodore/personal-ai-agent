@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from app.paths import PROJECT_ROOT
 
 MAX_READ_CHARS = 4000
 MAX_RESULTS = 40

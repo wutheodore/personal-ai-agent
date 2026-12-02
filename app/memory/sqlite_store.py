@@ -4,7 +4,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from app.paths import PROJECT_ROOT
 DATABASE_PATH = PROJECT_ROOT / "data" / "agent_memory.db"
 
 

@@ -9,8 +9,8 @@ test('native menus expose show, hide, reload, about and explicit quit actions', 
   const menu = createMenuTemplate({ isPackaged: true, ...handlers })
   const labels = menu.flatMap(group => group.submenu.map(item => item.label))
   assert.deepEqual(labels, [
-    'Show Personal AI Agent', 'Hide to Tray', undefined, 'Quit',
-    'Reload', 'Minimize', 'Close to Tray', 'About Personal AI Agent',
+    'Show Briseis', 'Hide to Tray', undefined, 'Quit',
+    'Reload', 'Minimize', 'Close to Tray', 'About Briseis',
   ])
   assert.equal(menu[0].submenu[0].accelerator, 'CmdOrCtrl+1')
   assert.equal(menu[0].submenu[3].accelerator, 'CmdOrCtrl+Q')
@@ -25,7 +25,7 @@ test('developer tools are available only in an unpackaged build', () => {
 
 test('tray offers only show and explicit quit actions', () => {
   const menu = createTrayMenu({ showWindow: noop, quit: noop })
-  assert.deepEqual(menu.map(item => item.label), ['Show Personal AI Agent', undefined, 'Quit'])
+  assert.deepEqual(menu.map(item => item.label), ['Show Briseis', undefined, 'Quit'])
 })
 
 test('tray icon is a self-contained SVG data URL', () => {

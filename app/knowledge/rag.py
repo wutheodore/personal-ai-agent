@@ -18,7 +18,7 @@ from app.tools.file_tool import (
 )
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+from app.paths import PROJECT_ROOT
 
 KNOWLEDGE_DIR = PROJECT_ROOT / "knowledge_base"
 DATABASE_PATH = PROJECT_ROOT / "data" / "knowledge.db"

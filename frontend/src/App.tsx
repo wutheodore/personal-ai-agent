@@ -706,7 +706,7 @@ function App() {
         >
           <div className="logo">AI</div>
 
-          <h1>Personal AI Agent</h1>
+          <h1>Briseis</h1>
 
           <p>Connect to your local AI server.</p>
 
@@ -772,8 +772,8 @@ function App() {
           <div className="logo small">AI</div>
 
           <div>
-            <strong>Personal AI Agent</strong>
-            <small>Version 0.24</small>
+            <strong>Briseis</strong>
+            <small>Version 0.26.0-dev.2</small>
           </div>
         </div>
 
@@ -1651,7 +1651,7 @@ function App() {
 
               <div className="stat-card">
                 <small>Frontend</small>
-                <strong>V0.24</strong>
+                <strong>V0.26.0-dev.2</strong>
               </div>
 
               <div className="stat-card">

@@ -8,11 +8,9 @@ from datetime import datetime, timezone
 from contextlib import closing
 
 
-DB_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "data"
-    / "performance.db"
-)
+from app.paths import PROJECT_ROOT
+
+DB_PATH = PROJECT_ROOT / "data" / "performance.db"
 
 MAX_RECORDS = 2000
 

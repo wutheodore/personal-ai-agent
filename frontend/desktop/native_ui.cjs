@@ -7,7 +7,7 @@ function createMenuTemplate({ isPackaged, showWindow, hideWindow, quit, reload, 
   }
   return [
     { label: 'File', submenu: [
-      { label: 'Show Personal AI Agent', accelerator: 'CmdOrCtrl+1', click: showWindow },
+      { label: 'Show Briseis', accelerator: 'CmdOrCtrl+1', click: showWindow },
       { label: 'Hide to Tray', click: hideWindow },
       { type: 'separator' },
       { label: 'Quit', accelerator: 'CmdOrCtrl+Q', click: quit },
@@ -18,14 +18,14 @@ function createMenuTemplate({ isPackaged, showWindow, hideWindow, quit, reload, 
       { label: 'Close to Tray', accelerator: 'CmdOrCtrl+W', click: hideWindow },
     ] },
     { label: 'Help', submenu: [
-      { label: 'About Personal AI Agent', click: about },
+      { label: 'About Briseis', click: about },
     ] },
   ]
 }
 
 function createTrayMenu({ showWindow, quit }) {
   return [
-    { label: 'Show Personal AI Agent', click: showWindow },
+    { label: 'Show Briseis', click: showWindow },
     { type: 'separator' },
     { label: 'Quit', click: quit },
   ]

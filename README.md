@@ -1,11 +1,11 @@
-# Personal AI Agent
+# Briseis
 
 A local AI workspace with a Python/FastAPI backend, a React + TypeScript frontend, and an Electron desktop entry point. The backend is configured to use a local Ollama model.
 
 ## Version status
 
 - V0.25 was reported finalized after the owner confirmed all 30 Phase 7D.6F checks passed.
-- The frontend package currently identifies itself as `0.26.0-dev.0`.
+- The frontend package currently identifies itself as `0.26.0-dev.2`.
 - Electron desktop source is present. A released V0.26 desktop build or Windows installer has not been verified.
 
 ## Requirements

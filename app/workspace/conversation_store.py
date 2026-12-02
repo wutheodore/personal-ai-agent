@@ -6,11 +6,9 @@ from datetime import datetime, timezone
 from contextlib import contextmanager, closing
 
 
-DB_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "data"
-    / "conversations.db"
-)
+from app.paths import PROJECT_ROOT
+
+DB_PATH = PROJECT_ROOT / "data" / "conversations.db"
 
 
 class ConversationNotFound(Exception):

@@ -32,6 +32,26 @@ function portAvailable(port = OLLAMA_PORT, host = OLLAMA_HOST) {
   })
 }
 
+function getInstalledModels(timeoutMs = 5000) {
+  return new Promise((resolve, reject) => {
+    const request = http.get(`${OLLAMA_ORIGIN}/api/tags`, response => {
+      const chunks = []
+      response.on('data', chunk => chunks.push(chunk))
+      response.on('end', () => {
+        if (response.statusCode !== 200) return reject(new Error('Could not read the Ollama model list.'))
+        try {
+          const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+          resolve(Array.isArray(payload.models) ? payload.models.map(model => model.name).filter(name => typeof name === 'string') : [])
+        } catch {
+          reject(new Error('Ollama returned an invalid model list.'))
+        }
+      })
+    })
+    request.setTimeout(timeoutMs, () => request.destroy(new Error('Ollama model check timed out.')))
+    request.on('error', reject)
+  })
+}
+
 function isFile(file) {
   try { return fs.statSync(file).isFile() } catch { return false }
 }
@@ -101,6 +121,11 @@ class OllamaLifecycle {
       }
       throw error
     }
+  }
+
+  async missingModels(requiredModels) {
+    const installed = new Set(await getInstalledModels())
+    return requiredModels.filter(model => !installed.has(model))
   }
 
   stopOwnedProcess() {

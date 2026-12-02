@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, Menu, Notification, Tray, nativeImage } = require('electron')
+const { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, Notification, shell, Tray, nativeImage } = require('electron')
 const { createMenuTemplate, createTrayMenu, trayIconDataUrl } = require('./native_ui.cjs')
 const crypto = require('node:crypto')
 const fs = require('node:fs')
@@ -8,10 +8,13 @@ const path = require('node:path')
 const { spawn } = require('node:child_process')
 const { OllamaLifecycle } = require('./ollama.cjs')
 
-const projectRoot = path.resolve(__dirname, '..', '..')
+const projectRoot = app.isPackaged ? app.getPath('userData') : path.resolve(__dirname, '..', '..')
+const backendRoot = app.isPackaged ? path.join(process.resourcesPath, 'backend') : projectRoot
 const frontendRoot = path.resolve(__dirname, '..')
 const distRoot = path.join(frontendRoot, 'dist')
-const pythonPath = path.join(projectRoot, '.venv', 'Scripts', 'python.exe')
+const pythonPath = app.isPackaged
+  ? path.join(process.resourcesPath, 'python', 'python.exe')
+  : path.join(projectRoot, '.venv', 'Scripts', 'python.exe')
 const apiToken = crypto.randomBytes(32).toString('hex')
 const ollama = new OllamaLifecycle()
 let backendProcess
@@ -151,8 +154,12 @@ function probeBackend() {
 }
 
 async function startBackend() {
-  if (!fs.existsSync(pythonPath)) throw new Error('The AI-Agent Python environment was not found beside the project.')
-  if (!fs.existsSync(path.join(projectRoot, 'app', 'api', 'server.py'))) throw new Error('The AI-Agent backend source folder was not found.')
+  if (!fs.existsSync(pythonPath)) throw new Error('The bundled Python runtime was not found.')
+  if (!fs.existsSync(path.join(backendRoot, 'app', 'api', 'server.py'))) throw new Error('The Briseis backend files were not found.')
+
+  for (const folder of ['data', 'data/edit_backups', 'knowledge_base', 'coding_workspace', 'backups']) {
+    fs.mkdirSync(path.join(projectRoot, folder), { recursive: true })
+  }
 
   backendPort = await availablePort()
   backendProcess = spawn(pythonPath, [
@@ -162,21 +169,21 @@ async function startBackend() {
     '--workers', '1',
     '--no-proxy-headers',
   ], {
-    cwd: projectRoot,
-    env: { ...process.env, AGENT_API_TOKEN: apiToken, AGENT_OLLAMA_URL: 'http://127.0.0.1:11434/api/chat', AGENT_OLLAMA_EMBEDDING_URL: 'http://127.0.0.1:11434/api/embed' },
+    cwd: backendRoot,
+    env: { ...process.env, AGENT_PROJECT_ROOT: projectRoot, AGENT_API_TOKEN: apiToken, AGENT_OLLAMA_URL: 'http://127.0.0.1:11434/api/chat', AGENT_OLLAMA_EMBEDDING_URL: 'http://127.0.0.1:11434/api/embed' },
     windowsHide: true,
     stdio: 'ignore',
   })
   backendProcess.once('error', error => {
-    if (!shuttingDown) dialog.showErrorBox('Personal AI Agent', 'The local backend could not start: ' + error.message)
+    if (!shuttingDown) dialog.showErrorBox('Briseis', 'The local backend could not start: ' + error.message)
   })
 
   for (let attempt = 0; attempt < 180; attempt += 1) {
-    if (backendProcess.exitCode !== null) throw new Error('The local backend stopped during startup. Check the existing AI-Agent Python environment and local Ollama service.')
+    if (backendProcess.exitCode !== null) throw new Error('The local backend stopped during startup. Check the bundled runtime and backend files.')
     if (await probeBackend()) return
     await new Promise(resolve => setTimeout(resolve, 500))
   }
-  throw new Error('The local backend did not become ready within 90 seconds. Check the existing AI-Agent Python environment and local Ollama service.')
+  throw new Error('The local backend did not become ready within 90 seconds. Check that the bundled runtime files are complete.')
 }
 
 function showWindow() {
@@ -200,8 +207,8 @@ function installNativeMenu() {
     toggleDevTools: () => mainWindow?.webContents.toggleDevTools(),
     about: () => dialog.showMessageBox(mainWindow, {
       type: 'info',
-      title: 'About Personal AI Agent',
-      message: 'Personal AI Agent Desktop',
+      title: 'About Briseis',
+      message: 'Briseis Desktop',
       detail: `Version ${app.getVersion()}\nLocal workspace application`,
     }),
   })
@@ -211,7 +218,7 @@ function installNativeMenu() {
 function installTray() {
   if (tray) return
   tray = new Tray(nativeImage.createFromDataURL(trayIconDataUrl()))
-  tray.setToolTip('Personal AI Agent')
+  tray.setToolTip('Briseis')
   tray.setContextMenu(Menu.buildFromTemplate(createTrayMenu({ showWindow, quit: () => app.quit() })))
   tray.on('click', showWindow)
   tray.on('double-click', showWindow)
@@ -220,7 +227,7 @@ function installTray() {
 function notifyReady() {
   if (!Notification.isSupported()) return
   const notification = new Notification({
-    title: 'Personal AI Agent',
+    title: 'Briseis',
     body: 'Your local workspace is ready.',
   })
   notification.on('click', showWindow)
@@ -262,11 +269,47 @@ function createWindow() {
   return mainWindow.loadURL(trustedOrigin)
 }
 
+const REQUIRED_OLLAMA_MODELS = ['qwen3:1.7b', 'nomic-embed-text:v1.5']
+
+async function showOllamaSetupGuide({ missingModels = REQUIRED_OLLAMA_MODELS, ollamaMissing = false } = {}) {
+  const commands = missingModels.map(model => 'ollama pull ' + model).join('\n')
+  const detail = ollamaMissing
+    ? 'Install Ollama from the official download page. After installation, open PowerShell and run:\n\n' + commands + '\n\nThen open Briseis again.'
+    : 'Open PowerShell and run these commands to download the required models:\n\n' + commands + '\n\nWhen both downloads finish, open Briseis again.'
+  const result = await dialog.showMessageBox({
+    type: 'info',
+    title: 'Set up Briseis',
+    message: ollamaMissing ? 'Briseis needs Ollama before it can start.' : 'Briseis needs two local AI models before it can start.',
+    detail,
+    buttons: ollamaMissing ? ['Open Ollama download page', 'Copy model commands', 'Close'] : ['Copy model commands', 'Close'],
+    defaultId: 0,
+    cancelId: ollamaMissing ? 2 : 1,
+    noLink: true,
+  })
+  if (ollamaMissing && result.response === 0) await shell.openExternal('https://ollama.com/download/windows')
+  if ((ollamaMissing && result.response === 1) || (!ollamaMissing && result.response === 0)) clipboard.writeText(commands)
+}
+
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return
   try {
     if (!fs.existsSync(path.join(distRoot, 'index.html'))) throw new Error('The production website build is missing.')
-    await ollama.ensureRunning()
+    try {
+      await ollama.ensureRunning()
+    } catch (error) {
+      if (error instanceof Error && error.message.includes('no installed Ollama executable was found')) {
+        await showOllamaSetupGuide({ ollamaMissing: true })
+        app.quit()
+        return
+      }
+      throw error
+    }
+    const missingModels = await ollama.missingModels(REQUIRED_OLLAMA_MODELS)
+    if (missingModels.length) {
+      await showOllamaSetupGuide({ missingModels })
+      app.quit()
+      return
+    }
     await startBackend()
     await startUiServer()
     installNativeMenu()
@@ -275,7 +318,7 @@ app.whenReady().then(async () => {
     notifyReady()
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unexpected desktop startup error.'
-    dialog.showErrorBox('Personal AI Agent could not start', message)
+    dialog.showErrorBox('Briseis could not start', message)
     app.quit()
   }
 })
