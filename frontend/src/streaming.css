@@ -1,0 +1,362 @@
+/* ===================================
+   PHASE 7C.3 - LIVE STREAMING
+=================================== */
+
+.chat-mode-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #29364e;
+}
+
+.chat-mode-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mode-button {
+  background: #172033;
+  color: #94a3b8;
+  border: 1px solid #29364e;
+  border-radius: 8px;
+  padding: 7px 13px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.mode-button:not(:disabled):hover {
+  background: #26334d;
+}
+
+.mode-button.selected {
+  background: #293456;
+  border-color: #6366f1;
+  color: #c7d2fe;
+}
+
+.mode-description {
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.stream-message-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+
+.stream-message-header strong {
+  margin-bottom: 0;
+}
+
+.stream-status {
+  font-size: 11px;
+  color: #86efac;
+}
+
+.stream-status::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  background: currentColor;
+  border-radius: 50%;
+  margin-right: 6px;
+  animation: stream-blink 1s infinite;
+}
+
+.stream-cursor {
+  display: inline-block;
+  vertical-align: middle;
+  width: 7px;
+  height: 16px;
+  background: #818cf8;
+  margin-left: 3px;
+  animation: stream-blink 0.9s infinite;
+}
+
+@keyframes stream-blink {
+  0%, 100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.25;
+  }
+}
+
+/* Performance metrics */
+
+.stream-metrics {
+  padding: 18px;
+  background: #131b2b;
+  border: 1px solid #29364e;
+  border-radius: 14px;
+  margin: 12px 0 20px;
+}
+
+.stream-metrics-heading {
+  color: #a5b4fc;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 14px;
+}
+
+.stream-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    4, minmax(0, 1fr)
+  );
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.stream-metrics-grid > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #172033;
+  border-radius: 9px;
+  padding: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stream-metrics-grid strong {
+  font-size: 20px;
+  color: #c7d2fe;
+}
+
+/* Light mode */
+
+[data-theme="light"] .chat-mode-selector {
+  border-color: #dbe2ea;
+}
+
+[data-theme="light"] .mode-button {
+  background: #f1f5f9;
+  color: #475569;
+  border-color: #cbd5e1;
+}
+
+[data-theme="light"] .mode-button.selected {
+  background: #e0e7ff;
+  color: #3730a3;
+  border-color: #818cf8;
+}
+
+[data-theme="light"] .stream-metrics {
+  background: #ffffff;
+  border-color: #dbe2ea;
+}
+
+[data-theme="light"] .stream-metrics-grid > div {
+  background: #eef2ff;
+}
+
+[data-theme="light"] .stream-metrics-heading,
+[data-theme="light"] .stream-metrics-grid strong {
+  color: #4338ca;
+}
+
+[data-theme="light"] .stream-status {
+  color: #15803d;
+}
+
+/* Mobile layout */
+
+@media (max-width: 720px) {
+
+  .stream-metrics-grid {
+    grid-template-columns: repeat(
+      2, minmax(0, 1fr)
+    );
+  }
+
+  .stream-metrics {
+    padding: 12px;
+  }
+
+  .stream-metrics-grid strong {
+    font-size: 17px;
+  }
+
+  .chat-mode-selector {
+    gap: 4px;
+    padding-bottom: 6px;
+    margin-bottom: 4px;
+  }
+
+  .mode-button {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  .mode-description {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+  .stream-cursor,
+  .stream-status::before {
+    animation: none;
+  }
+}
+/* ===================================
+   PHASE 7C.4 - LIVE AGENT PROGRESS
+=================================== */
+
+.live-progress-panel {
+  background: #131b2b;
+  border: 1px solid #29364e;
+  border-radius: 14px;
+  padding: 18px;
+  margin: 12px 0 20px;
+  overflow-wrap: anywhere;
+}
+
+.live-progress-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.live-progress-heading strong {
+  color: #a5b4fc;
+  font-size: 14px;
+}
+
+.live-progress-heading small {
+  font-size: 12px;
+}
+
+.live-progress-list {
+  display: flex;
+  flex-direction: column;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  gap: 12px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.live-progress-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.progress-event-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #818cf8;
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+/* Light mode */
+
+[data-theme="light"] .live-progress-panel {
+  background: #ffffff;
+  border-color: #dbe2ea;
+}
+
+[data-theme="light"] .live-progress-heading strong {
+  color: #4338ca;
+}
+
+[data-theme="light"] .live-progress-list li {
+  color: #334155;
+}
+
+/* Mobile layout */
+
+@media (max-width: 720px) {
+
+  .live-progress-panel {
+    padding: 12px;
+  }
+
+  .live-progress-list {
+    max-height: 200px;
+  }
+
+  .live-progress-list li {
+    font-size: 12px;
+  }
+}
+
+/* ===================================
+   PHASE 7C.5 - SAFE CANCELLATION
+=================================== */
+
+.stop-operation-button {
+  background: #3f1d2e;
+  border: 1px solid #be5268;
+  color: #fda4af;
+
+  border-radius: 8px;
+  padding: 7px 14px;
+
+  font-size: 12px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.stop-operation-button:not(:disabled):hover {
+  background: #662638;
+  color: #ffffff;
+}
+
+.stop-operation-button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.stop-operation-message {
+  display: block;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #fbbf24;
+  overflow-wrap: anywhere;
+}
+
+[data-theme="light"] .stop-operation-button {
+  background: #fff1f2;
+  border-color: #e11d48;
+  color: #be123c;
+}
+
+[data-theme="light"] .stop-operation-message {
+  color: #92400e;
+}
+
+@media (max-width: 720px) {
+
+  .stop-operation-button {
+    padding: 5px 10px;
+    font-size: 11px;
+  }
+
+  .stop-operation-message {
+    font-size: 11px;
+  }
+}

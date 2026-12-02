@@ -1,0 +1,401 @@
+/* ===================================
+   PHASE 7C.6C - PERFORMANCE DASHBOARD
+=================================== */
+
+.performance-dashboard {
+  --perf-bg: #131b2b;
+  --perf-card: #172033;
+  --perf-border: #29364e;
+  --perf-text: #e2e8f0;
+  --perf-muted: #94a3b8;
+  --perf-accent: #818cf8;
+  --perf-green: #86efac;
+  --perf-yellow: #fbbf24;
+  --perf-red: #fca5a5;
+
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+
+  width: 100%;
+  min-width: 0;
+  padding: 20px;
+  box-sizing: border-box;
+
+  color: var(--perf-text);
+  overflow-wrap: anywhere;
+}
+
+.performance-dashboard h2,
+.performance-dashboard h3,
+.performance-dashboard h4 {
+  margin: 0;
+}
+
+.performance-dashboard small {
+  color: var(--perf-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.perf-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.perf-header h2 {
+  font-size: 23px;
+  margin-bottom: 5px;
+}
+
+.perf-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.perf-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.performance-dashboard select,
+.perf-refresh-button {
+  background: var(--perf-card);
+  color: var(--perf-text);
+  border: 1px solid var(--perf-border);
+
+  border-radius: 8px;
+  padding: 9px 12px;
+
+  font-size: 12px;
+  max-width: 100%;
+}
+
+.perf-refresh-button {
+  cursor: pointer;
+}
+
+.perf-refresh-button:hover {
+  border-color: var(--perf-accent);
+}
+
+.perf-controls .perf-auto-refresh {
+  flex-direction: row;
+  align-items: center;
+  padding-bottom: 9px;
+  gap: 8px;
+}
+
+.perf-metric-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    4, minmax(0, 1fr)
+  );
+  gap: 12px;
+}
+
+.perf-metric {
+  background: var(--perf-card);
+  border: 1px solid var(--perf-border);
+
+  border-radius: 12px;
+  padding: 16px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  min-width: 0;
+}
+
+.perf-metric strong {
+  color: var(--perf-accent);
+  font-size: 26px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-metric strong span {
+  font-size: 12px;
+  color: var(--perf-muted);
+}
+
+.perf-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(
+    2, minmax(0, 1fr)
+  );
+  gap: 14px;
+}
+
+.perf-panel {
+  background: var(--perf-bg);
+  border: 1px solid var(--perf-border);
+
+  border-radius: 14px;
+  padding: 18px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+
+  min-width: 0;
+}
+
+.perf-panel h3 {
+  font-size: 15px;
+  color: var(--perf-text);
+}
+
+.perf-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+  color: var(--perf-muted);
+}
+
+/* Operation outcomes */
+
+.perf-outcome-bar {
+  display: flex;
+  width: 100%;
+  height: 13px;
+
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--perf-border);
+}
+
+.perf-segment.completed {
+  background: #22c55e;
+}
+
+.perf-segment.cancelled {
+  background: #f59e0b;
+}
+
+.perf-segment.failed {
+  background: #ef4444;
+}
+
+.perf-outcome-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 12px;
+}
+
+.performance-dashboard .completed {
+  color: var(--perf-green);
+}
+
+.performance-dashboard .cancelled {
+  color: var(--perf-yellow);
+}
+
+.performance-dashboard .failed {
+  color: var(--perf-red);
+}
+
+/* GPU monitoring */
+
+.perf-gpu {
+  background: var(--perf-card);
+  border-radius: 12px;
+  padding: 18px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.perf-gpu-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.perf-gpu-heading h4 {
+  font-size: 15px;
+}
+
+.perf-gpu-heading > strong {
+  font-size: 24px;
+  color: var(--perf-accent);
+}
+
+.perf-usage {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.perf-usage-heading {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.perf-usage-bar {
+  width: 100%;
+  height: 12px;
+  border: none;
+  border-radius: 10px;
+
+  background: var(--perf-border);
+  accent-color: var(--perf-accent);
+}
+
+.perf-usage-bar::-webkit-progress-bar {
+  background: var(--perf-border);
+  border-radius: 10px;
+}
+
+.perf-usage-bar::-webkit-progress-value {
+  background: var(--perf-accent);
+  border-radius: 10px;
+}
+
+/* Recent operations table */
+
+.perf-table-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.perf-table-scroll {
+  overflow-x: auto;
+  max-height: 450px;
+  overflow-y: auto;
+}
+
+.perf-table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  text-align: left;
+
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.perf-table th,
+.perf-table td {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--perf-border);
+  white-space: nowrap;
+}
+
+.perf-table th {
+  color: var(--perf-muted);
+  background: var(--perf-card);
+  position: sticky;
+  top: 0;
+}
+
+.perf-table td {
+  color: var(--perf-text);
+}
+
+.perf-empty {
+  color: var(--perf-muted);
+  font-size: 13px;
+  padding: 15px 0;
+  margin: 0;
+}
+
+.perf-error {
+  color: var(--perf-red);
+  border: 1px solid var(--perf-border);
+  padding: 12px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.perf-footer {
+  color: var(--perf-muted);
+  font-size: 11px;
+  line-height: 1.6;
+  padding-bottom: 12px;
+}
+
+/* Light theme */
+
+[data-theme="light"] .performance-dashboard {
+  --perf-bg: #ffffff;
+  --perf-card: #f1f5f9;
+  --perf-border: #dbe2ea;
+  --perf-text: #1e293b;
+  --perf-muted: #475569;
+  --perf-accent: #4338ca;
+  --perf-green: #15803d;
+  --perf-yellow: #92400e;
+  --perf-red: #b91c1c;
+}
+
+/* Tablet */
+
+@media (max-width: 1100px) {
+  .perf-metric-grid {
+    grid-template-columns: repeat(
+      2, minmax(0, 1fr)
+    );
+  }
+
+  .perf-chart-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Mobile */
+
+@media (max-width: 720px) {
+  .performance-dashboard {
+    padding: 10px;
+    gap: 12px;
+  }
+
+  .perf-header h2 {
+    font-size: 19px;
+  }
+
+  .perf-metric-grid {
+    gap: 8px;
+  }
+
+  .perf-metric {
+    padding: 12px;
+  }
+
+  .perf-metric strong {
+    font-size: 20px;
+  }
+
+  .perf-panel,
+  .perf-gpu {
+    padding: 12px;
+  }
+
+  .perf-gpu-heading h4 {
+    font-size: 13px;
+  }
+
+  .perf-outcome-legend {
+    gap: 8px;
+    font-size: 11px;
+  }
+}

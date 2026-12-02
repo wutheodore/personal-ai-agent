@@ -1,0 +1,91 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.dpapi
+*.pem
+*.key
+*.pfx
+*.p12
+secrets/
+credentials/
+
+# Python environments and generated files
+.venv/
+.venv-*/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Personal runtime data and workspace content
+/data/
+/coding_workspace/
+/knowledge_base/
+/backups/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.bak
+*.bak-*
+*.backup
+*.tmp
+*.temp
+
+# Previous upgrade bundles and archives
+/phase7d1b2_streaming_upgrade/
+/phase7d1c_workspace_v020/
+*.zip
+
+# Frontend dependencies and generated output
+node_modules/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/build/
+/frontend/out/
+/frontend/release/
+/frontend/.vite/
+*.local
+
+# Local editor settings and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Large models and packaged installers
+*.gguf
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.model
+*.exe
+*.msi
+*.appx
+*.msix
+
+# Obsolete npm lock created at the project root; frontend has its own manifest and lock
+/package-lock.json
+
+# Historical source snapshots and editor-created backup copies
+**/*backup*
+**/*_before*
+**/*.pre-*
+/app/main_phase*.py
+/app/core/*_phase*.py
+/app/knowledge/*_phase*.py
+/app/tools/*_phase*.py
+# Explicitly omit old implementation snapshots staged during initial inventory
+/app/core/*backup*
+/app/core/*before*
+/app/core/*phase*
+/app/knowledge/*phase*
+/app/main_phase*.py
+/app/tools/*before*
+/app/tools/*phase*
+/app/workspace/*.pre-*
