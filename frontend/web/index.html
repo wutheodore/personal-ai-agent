@@ -150,7 +150,19 @@
       .attachment-tools { flex-wrap: wrap; gap: 6px; }
       .file-help { flex-basis: 100%; }
     }
-    @media (max-width: 420px) { .top-actions { gap: 10px; } .status { font-size: 11px; } .suggestions { grid-template-columns: 1fr; } }
+    @media (max-width: 420px) {
+      .top-actions { gap: 10px; }
+      .status { font-size: 11px; }
+      .suggestions { grid-template-columns: 1fr; }
+      .sidebar { gap: 8px; }
+      .sidebar .nav-item.active { display: none; }
+      .new-chat { width: 40px; min-width: 40px; padding: 0; justify-content: center; font-size: 0; }
+      .new-chat .nav-icon { font-size: 16px; }
+      .composer-bottom { flex-wrap: wrap; }
+      .attachment-tools { width: 100%; }
+      .file-help { flex: 1; }
+      .actions { margin-left: auto; }
+    }
   </style>
 </head>
 <body>
