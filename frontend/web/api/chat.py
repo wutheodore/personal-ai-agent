@@ -15,7 +15,9 @@ MAX_OUTPUT_TOKENS = 400
 SYSTEM_PROMPT = (
     "You are Briseis, a helpful personal AI assistant. "
     "Answer clearly and accurately. If you are unsure, say so. "
-    "Do not claim to have performed actions you did not perform."
+    "Do not claim to have performed actions you did not perform. "
+    "Use web sources for recent or changing facts when Google Search is enabled. "
+    "If live search is unavailable, say when you cannot verify up-to-date information."
 )
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
 
@@ -68,6 +70,8 @@ class handler(BaseHTTPRequestHandler):
         if not api_key:
             return self._send(503, {"error": "Gemini is not configured yet. Add GEMINI_API_KEY in Vercel."})
 
+        search_grounding = os.environ.get("GEMINI_SEARCH_GROUNDING", "").strip().lower() in {"1", "true", "yes", "on"}
+
         model = os.environ.get("GEMINI_MODEL", DEFAULT_MODEL).strip()
         if not model or not re.fullmatch(r"[A-Za-z0-9._-]+", model):
             return self._send(500, {"error": "The Gemini model setting is invalid."})
@@ -104,14 +108,23 @@ class handler(BaseHTTPRequestHandler):
         if messages[-1]["role"] != "user":
             return self._send(400, {"error": "The latest chat message must be from you."})
 
+        system_prompt = SYSTEM_PROMPT
+        if search_grounding:
+            system_prompt += " Google Search is available: use it for current events, dates, officeholders, prices, laws, and other facts that may have changed. Base current claims on the search results and do not invent citations."
+        else:
+            system_prompt += " You do not have live web search for this request; be transparent when a question depends on current or changing facts."
+
         payload = {
-            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": messages,
             "generationConfig": {
                 "temperature": 0.3,
                 "maxOutputTokens": MAX_OUTPUT_TOKENS,
             },
         }
+        if search_grounding:
+            payload["tools"] = [{"googleSearch": {}}]
+
         model_path = urllib.parse.quote(model, safe="._-")
         request = urllib.request.Request(
             f"https://generativelanguage.googleapis.com/v1beta/models/{model_path}:generateContent",
@@ -127,7 +140,8 @@ class handler(BaseHTTPRequestHandler):
             with urllib.request.urlopen(request, timeout=35) as response:
                 result = json.loads(response.read().decode("utf-8"))
             candidates = result.get("candidates") or []
-            parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+            candidate = candidates[0] if candidates else {}
+            parts = candidate.get("content", {}).get("parts", [])
             reply = "".join(
                 part.get("text", "")
                 for part in parts
@@ -135,7 +149,29 @@ class handler(BaseHTTPRequestHandler):
             ).strip()
             if not reply:
                 return self._send(502, {"error": "Gemini returned no text. Please try again."})
-            return self._send(200, {"reply": reply})
+            grounding = candidate.get("groundingMetadata") or {}
+            sources = []
+            seen_urls = set()
+            for chunk in grounding.get("groundingChunks", []):
+                web = chunk.get("web") if isinstance(chunk, dict) else None
+                uri = web.get("uri", "") if isinstance(web, dict) else ""
+                parsed_uri = urllib.parse.urlsplit(uri)
+                if parsed_uri.scheme not in ("http", "https") or not parsed_uri.netloc or uri in seen_urls:
+                    continue
+                seen_urls.add(uri)
+                sources.append({
+                    "url": uri,
+                    "title": str(web.get("title") or parsed_uri.netloc)[:200],
+                })
+                if len(sources) >= 5:
+                    break
+            search_entry = grounding.get("searchEntryPoint") or {}
+            search_suggestions = search_entry.get("renderedContent", "") if isinstance(search_entry, dict) else ""
+            return self._send(200, {
+                "reply": reply,
+                "sources": sources,
+                "searchSuggestions": search_suggestions if isinstance(search_suggestions, str) else "",
+            })
         except urllib.error.HTTPError as error:
             provider_status = ""
             try:
@@ -147,7 +183,9 @@ class handler(BaseHTTPRequestHandler):
             # Log only status metadata; never log the API key or submitted chat.
             print(f"Gemini API request failed: HTTP {error.code} {provider_status}".strip())
             if error.code == 429 or provider_status == "RESOURCE_EXHAUSTED":
-                return self._send(429, {"error": "Gemini's free-tier limit was reached. Check your Google AI Studio usage limits or try again later."})
+                if search_grounding:
+                    return self._send(429, {"error": "Google Search grounding needs active Google billing and available Gemini quota. Check Google billing and API usage limits."})
+                return self._send(429, {"error": "Gemini's usage limit was reached. Check your Google AI Studio usage limits or try again later."})
             if error.code in (401, 403):
                 return self._send(502, {"error": "Gemini rejected the API key. Check that GEMINI_API_KEY is valid and the Gemini API is enabled."})
             if error.code == 400:
