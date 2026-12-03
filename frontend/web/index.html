@@ -53,6 +53,7 @@
     .sidebar { min-height: 100vh; padding: 22px 16px 18px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
     .brand { display: flex; align-items: center; gap: 12px; font-weight: 750; letter-spacing: .01em; }
     .mark { width: 42px; height: 42px; flex: 0 0 auto; border-radius: 14px; display: grid; place-items: center; color: var(--accent-ink); font-weight: 900; background: var(--accent); box-shadow: 0 8px 24px color-mix(in srgb, var(--accent) 20%, transparent); }
+    .mark img { width: 78%; height: 78%; display: block; object-fit: contain; }
     .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; }
     .section-label { margin: 34px 0 13px; color: var(--subtle); font-size: 11px; font-weight: 750; letter-spacing: .16em; }
     .nav-item { min-height: 46px; display: flex; align-items: center; gap: 11px; padding: 0 13px; border: 1px solid transparent; border-radius: 12px; color: var(--text); background: transparent; text-align: left; }
@@ -119,7 +120,7 @@
 <body>
   <div class="app">
     <aside class="sidebar" aria-label="Workspace">
-      <div class="brand"><div class="mark">B</div><div>Briseis<small>Personal AI Assistant</small></div></div>
+      <div class="brand"><div class="mark"><img src="/Brises_Vector_Transparent.svg" alt=""></div><div>Briseis<small>Personal AI Assistant</small></div></div>
       <div class="section-label">WORKSPACE</div>
       <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
       <div class="sidebar-actions">
@@ -141,7 +142,7 @@
       </header>
       <main>
         <section class="welcome" id="welcome">
-          <div class="mark">B</div>
+          <div class="mark"><img src="/Brises_Vector_Transparent.svg" alt=""></div>
           <h1>How can I help you?</h1>
           <p>Your personal AI assistant.</p>
           <div class="suggestions" aria-label="Suggested prompts">
