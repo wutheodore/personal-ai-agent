@@ -98,6 +98,10 @@
     .message { max-width: min(78%, 680px); padding: 13px 16px; border-radius: 17px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
     .message.user { align-self: flex-end; color: var(--user-ink); background: var(--user); border-bottom-right-radius: 6px; }
     .message.assistant { align-self: flex-start; color: var(--text); background: var(--assistant); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+    .grounding-sources { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--border); }
+    .grounding-sources-label { flex-basis: 100%; color: var(--muted); font-size: 11px; }
+    .grounding-sources a { color: var(--accent-strong); font-size: 12px; text-underline-offset: 2px; }
+    .grounding-suggestions { display: block; width: 100%; height: 58px; margin-top: 9px; border: 0; background: transparent; }
     .composer { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 13px; box-shadow: 0 16px 44px var(--shadow); }
     textarea { width: 100%; min-height: 64px; max-height: 180px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; padding: 8px 8px 14px; }
     textarea::placeholder { color: var(--subtle); }
@@ -175,7 +179,7 @@
             </div>
           </form>
         </section>
-        <details class="notice"><summary>Privacy info</summary><p>Messages are sent to Google Gemini to generate replies. On the free tier, Google may use prompts and responses to improve its products. Don’t include passwords or sensitive personal information. Briseis does not keep server-side chat history; Google’s terms apply.</p></details>
+        <details class="notice"><summary>Privacy info</summary><p>Messages are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. When Google Search grounding is enabled, Google may store prompts, context, and output for up to 30 days to provide grounded results and support system debugging. Don’t include passwords or sensitive personal information. Briseis does not keep server-side chat history; Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -206,10 +210,39 @@
     setTheme(savedTheme === 'light' ? 'light' : 'dark');
     themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
-    function addMessage(role, text) {
+    function addMessage(role, text, grounding = {}) {
       const item = document.createElement('div');
       item.className = 'message ' + role;
       item.textContent = text;
+      if (role === 'assistant' && typeof grounding.searchSuggestions === 'string' && grounding.searchSuggestions.trim()) {
+        const suggestions = document.createElement('iframe');
+        suggestions.className = 'grounding-suggestions';
+        suggestions.title = 'Google Search suggestions';
+        suggestions.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+        suggestions.srcdoc = grounding.searchSuggestions;
+        item.appendChild(suggestions);
+      }
+      if (role === 'assistant' && Array.isArray(grounding.sources) && grounding.sources.length) {
+        const sources = document.createElement('div');
+        sources.className = 'grounding-sources';
+        const label = document.createElement('span');
+        label.className = 'grounding-sources-label';
+        label.textContent = 'Sources';
+        sources.appendChild(label);
+        for (const source of grounding.sources.slice(0, 5)) {
+          try {
+            const url = new URL(source.url);
+            if (!['https:', 'http:'].includes(url.protocol)) continue;
+            const link = document.createElement('a');
+            link.href = url.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = String(source.title || url.hostname).slice(0, 100);
+            sources.appendChild(link);
+          } catch (_) {}
+        }
+        if (sources.querySelector('a')) item.appendChild(sources);
+      }
       messagesEl.appendChild(item);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
@@ -248,7 +281,10 @@
         if (!response.ok) throw new Error(data.error || 'Briseis could not answer right now.');
         const answer = String(data.reply || '').trim();
         if (!answer) throw new Error('Briseis returned an empty reply. Please try again.');
-        addMessage('assistant', answer);
+        addMessage('assistant', answer, {
+          sources: Array.isArray(data.sources) ? data.sources : [],
+          searchSuggestions: typeof data.searchSuggestions === 'string' ? data.searchSuggestions : ''
+        });
         messages.push({role:'assistant', content:answer});
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Connection error. Please try again.';
