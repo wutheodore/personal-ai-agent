@@ -35,13 +35,21 @@ class handler(BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] != "/api/chat":
             return self._send(404, {"error": "Not found."})
 
-        origin = self.headers.get("Origin", "").rstrip("/")
+        origin = self.headers.get("Origin", "").strip().lower().rstrip("/")
         configured = os.environ.get("BRISEIS_ALLOWED_ORIGINS", "")
         allowed = {
-            item.strip().rstrip("/")
+            item.strip().lower().rstrip("/")
             for item in configured.split(",")
             if item.strip()
-        } or DEFAULT_ORIGINS
+        } or set(DEFAULT_ORIGINS)
+
+        # Vercel provides exact hostnames for each deployment and branch preview.
+        # Allow only those project-assigned .vercel.app URLs; do not wildcard the domain.
+        for variable in ("VERCEL_URL", "VERCEL_BRANCH_URL"):
+            hostname = os.environ.get(variable, "").strip().lower().rstrip(".")
+            if re.fullmatch(r"[a-z0-9.-]+\.vercel\.app", hostname):
+                allowed.add("https://" + hostname)
+
         if origin not in allowed:
             return self._send(403, {"error": "This website origin is not allowed."})
 
