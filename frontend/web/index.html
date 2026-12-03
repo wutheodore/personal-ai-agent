@@ -49,8 +49,16 @@
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
     button { cursor: pointer; font: inherit; }
-    .app { min-height: 100vh; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
-    .sidebar { min-height: 100vh; padding: 22px 16px 18px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 58px 248px minmax(0, 1fr); transition: grid-template-columns .2s; }
+    .icon-rail { min-height: 100vh; padding: 10px 8px; background: var(--bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .rail-button { width: 40px; height: 40px; border: 1px solid transparent; border-radius: 12px; display: grid; place-items: center; color: var(--muted); background: transparent; font-size: 20px; line-height: 1; }
+    .rail-button:hover { background: var(--panel); color: var(--text); }
+    .rail-button.active { color: var(--accent-ink); background: var(--accent); }
+    .rail-bottom { margin-top: auto; }
+    .app.sidebar-collapsed { grid-template-columns: 58px minmax(0, 1fr); }
+    .app.sidebar-collapsed .sidebar { display: none; }
+    .app.sidebar-collapsed #collapse-sidebar span { display: inline-block; transform: rotate(180deg); }
+    .sidebar { min-height: 100vh; padding: 18px 12px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
     .brand { display: flex; align-items: center; gap: 12px; font-weight: 750; letter-spacing: .01em; }
     .mark { width: 42px; height: 42px; flex: 0 0 auto; display: block; object-fit: contain; }
     html[data-theme="light"] .mark { filter: grayscale(1) brightness(0); }
@@ -59,9 +67,10 @@
     .nav-item { min-height: 46px; display: flex; align-items: center; gap: 11px; padding: 0 13px; border: 1px solid transparent; border-radius: 12px; color: var(--text); background: transparent; text-align: left; }
     .nav-item.active { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
     .nav-icon { width: 19px; height: 19px; display: grid; place-items: center; color: var(--accent-strong); font-size: 16px; }
-    .sidebar-actions { margin-top: 20px; }
+    .sidebar-actions { margin-top: 12px; }
+    .new-chat { width: 100%; min-height: 42px; justify-content: flex-start; border: 1px solid transparent; color: var(--text); background: transparent; }
+    .new-chat:hover { background: var(--panel); border-color: var(--border); }
     .clear { width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); }
-    .sidebar-note { margin: 14px 1px 0; color: var(--subtle); font-size: 12px; line-height: 1.5; }
     .sidebar-bottom { margin-top: auto; }
     .model-card { padding: 13px; border: 1px solid var(--border); border-radius: 13px; background: var(--panel); }
     .model-card strong { display: block; font-size: 13px; font-weight: 650; }
@@ -104,11 +113,14 @@
     .notice p { margin: 7px 0 0; }
     .error { display: none; max-width: 900px; margin: 0 auto 3px; color: var(--error); font-size: 13px; }
     @media (max-width: 760px) {
-      .app { grid-template-columns: 1fr; }
-      .sidebar { min-height: 0; padding: 12px 14px; border-right: 0; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px; }
+      .app, .app.sidebar-collapsed { grid-template-columns: 1fr; }
+      .icon-rail { display: none; }
+      .sidebar, .app.sidebar-collapsed .sidebar { min-height: 0; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: row; align-items: center; gap: 12px; }
       .brand .mark { width: 38px; height: 38px; }
-      .section-label, .sidebar-actions, .sidebar-note, .sidebar-bottom { display: none; }
-      .nav-item { justify-self: end; min-height: 40px; padding: 0 14px; }
+      .section-label, .sidebar-bottom { display: none; }
+      .sidebar-actions { margin: 0 0 0 auto; }
+      .new-chat { width: auto; min-height: 40px; padding: 0 12px; }
+      .nav-item { min-height: 40px; padding: 0 12px; }
       .topbar { min-height: 64px; padding: 0 16px; }
       main { padding: 14px 15px 18px; }
       .welcome { padding-top: 30px; }
@@ -122,14 +134,15 @@
 </head>
 <body>
   <div class="app">
+    <nav class="icon-rail" aria-label="Quick navigation">
+      <button class="rail-button active" type="button" aria-label="Chat" title="Chat"><span aria-hidden="true">⌂</span></button>
+      <button class="rail-button" id="rail-new-chat" type="button" aria-label="New chat" title="New chat"><span aria-hidden="true">＋</span></button>
+      <div class="rail-bottom"><button class="rail-button" id="collapse-sidebar" type="button" aria-label="Collapse navigation" title="Collapse navigation"><span aria-hidden="true">‹</span></button></div>
+    </nav>
     <aside class="sidebar" aria-label="Workspace">
       <div class="brand"><img class="mark" src="/briseis-logo.svg" alt=""><div>Briseis</div></div>
-      <div class="section-label">WORKSPACE</div>
+      <button class="nav-item new-chat" id="clear" type="button"><span class="nav-icon" aria-hidden="true">✎</span>New chat</button>
       <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
-      <div class="sidebar-actions">
-        <button class="clear" id="clear" type="button">Clear screen</button>
-        <p class="sidebar-note">Clearing the screen removes this chat from the current browser session.</p>
-      </div>
       <div class="sidebar-bottom">
         <div class="section-label">MODEL</div>
         <div class="model-card"><strong>Gemini Flash-Lite</strong><span>Cloud inference · Ready</span></div>
@@ -252,6 +265,14 @@
       }
     });
     document.getElementById('clear').addEventListener('click', clearChat);
+    document.getElementById('rail-new-chat').addEventListener('click', clearChat);
+    const appShell = document.querySelector('.app');
+    const collapseButton = document.getElementById('collapse-sidebar');
+    collapseButton.addEventListener('click', () => {
+      const collapsed = appShell.classList.toggle('sidebar-collapsed');
+      collapseButton.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+      collapseButton.title = collapsed ? 'Expand navigation' : 'Collapse navigation';
+    });
     document.getElementById('clear-chat').addEventListener('click', clearChat);
     document.querySelectorAll('.suggestion').forEach((button) => {
       button.addEventListener('click', () => {
