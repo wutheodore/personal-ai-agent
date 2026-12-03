@@ -1,11 +1,12 @@
 import json
 import os
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler
 
-MODEL = "qwen3.7-flash"
+DEFAULT_MODEL = "gemini-3.8-flash"
 MAX_BODY_BYTES = 16_000
 MAX_MESSAGES = 10
 MAX_MESSAGE_CHARS = 4_000
@@ -34,13 +35,21 @@ class handler(BaseHTTPRequestHandler):
         if self.path.split("?", 1)[0] != "/api/chat":
             return self._send(404, {"error": "Not found."})
 
-        origin = self.headers.get("Origin", "").rstrip("/")
+        origin = self.headers.get("Origin", "").strip().lower().rstrip("/")
         configured = os.environ.get("BRISEIS_ALLOWED_ORIGINS", "")
         allowed = {
-            item.strip().rstrip("/")
+            item.strip().lower().rstrip("/")
             for item in configured.split(",")
             if item.strip()
-        } or DEFAULT_ORIGINS
+        } or set(DEFAULT_ORIGINS)
+
+        # Vercel provides exact hostnames for each deployment and branch preview.
+        # Allow only those project-assigned .vercel.app URLs; do not wildcard the domain.
+        for variable in ("VERCEL_URL", "VERCEL_BRANCH_URL"):
+            hostname = os.environ.get(variable, "").strip().lower().rstrip(".")
+            if re.fullmatch(r"[a-z0-9.-]+\.vercel\.app", hostname):
+                allowed.add("https://" + hostname)
+
         if origin not in allowed:
             return self._send(403, {"error": "This website origin is not allowed."})
 
@@ -55,21 +64,13 @@ class handler(BaseHTTPRequestHandler):
         if length < 1 or length > MAX_BODY_BYTES:
             return self._send(413, {"error": "Message is too large."})
 
-        api_key = os.environ.get("DASHSCOPE_API_KEY", "").strip()
-        base_url = os.environ.get("DASHSCOPE_BASE_URL", "").strip().rstrip("/")
-        if not api_key or not base_url:
-            return self._send(503, {"error": "The AI service has not been connected yet."})
+        api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        if not api_key:
+            return self._send(503, {"error": "Gemini is not configured yet. Add GEMINI_API_KEY in Vercel."})
 
-        parsed = urllib.parse.urlparse(base_url)
-        hostname = (parsed.hostname or "").lower()
-        is_singapore_workspace = hostname.endswith(".ap-southeast-1.maas.aliyuncs.com")
-        is_singapore_dashscope = hostname == "dashscope-intl.aliyuncs.com"
-        if (
-            parsed.scheme != "https"
-            or parsed.path.rstrip("/") != "/compatible-mode/v1"
-            or not (is_singapore_workspace or is_singapore_dashscope)
-        ):
-            return self._send(500, {"error": "The Qwen endpoint configuration is invalid."})
+        model = os.environ.get("GEMINI_MODEL", DEFAULT_MODEL).strip()
+        if not model or not re.fullmatch(r"[A-Za-z0-9._-]+", model):
+            return self._send(500, {"error": "The Gemini model setting is invalid."})
 
         try:
             raw = self.rfile.read(length)
@@ -95,24 +96,28 @@ class handler(BaseHTTPRequestHandler):
             total_chars += len(content)
             if total_chars > MAX_TOTAL_CHARS:
                 return self._send(413, {"error": "The conversation is too long. Start a new chat."})
-            messages.append({"role": item["role"], "content": content})
+            messages.append({
+                "role": "model" if item["role"] == "assistant" else "user",
+                "parts": [{"text": content}],
+            })
 
         if messages[-1]["role"] != "user":
             return self._send(400, {"error": "The latest chat message must be from you."})
 
         payload = {
-            "model": MODEL,
-            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, *messages],
-            "enable_thinking": False,
-            "stream": False,
-            "temperature": 0.3,
-            "max_tokens": MAX_OUTPUT_TOKENS,
+            "systemInstruction": {"parts": [{"text": SYSTEM_PROMPT}]},
+            "contents": messages,
+            "generationConfig": {
+                "temperature": 0.3,
+                "maxOutputTokens": MAX_OUTPUT_TOKENS,
+            },
         }
+        model_path = urllib.parse.quote(model, safe="._-")
         request = urllib.request.Request(
-            base_url + "/chat/completions",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model_path}:generateContent",
             data=json.dumps(payload).encode("utf-8"),
             headers={
-                "Authorization": "Bearer " + api_key,
+                "x-goog-api-key": api_key,
                 "Content-Type": "application/json",
                 "Accept": "application/json",
             },
@@ -121,14 +126,35 @@ class handler(BaseHTTPRequestHandler):
         try:
             with urllib.request.urlopen(request, timeout=35) as response:
                 result = json.loads(response.read().decode("utf-8"))
-            reply = result["choices"][0]["message"]["content"]
-            if not isinstance(reply, str) or not reply.strip():
-                return self._send(502, {"error": "Qwen returned no answer. Please try again."})
-            return self._send(200, {"reply": reply.strip()})
-        except urllib.error.HTTPError:
-            return self._send(502, {"error": "The Qwen request failed. Please check the service setup."})
+            candidates = result.get("candidates") or []
+            parts = candidates[0].get("content", {}).get("parts", []) if candidates else []
+            reply = "".join(
+                part.get("text", "")
+                for part in parts
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            ).strip()
+            if not reply:
+                return self._send(502, {"error": "Gemini returned no text. Please try again."})
+            return self._send(200, {"reply": reply})
+        except urllib.error.HTTPError as error:
+            provider_status = ""
+            try:
+                error_body = json.loads(error.read().decode("utf-8"))
+                provider_status = str(error_body.get("error", {}).get("status", ""))
+            except (UnicodeDecodeError, json.JSONDecodeError, AttributeError):
+                pass
+
+            # Log only status metadata; never log the API key or submitted chat.
+            print(f"Gemini API request failed: HTTP {error.code} {provider_status}".strip())
+            if error.code == 429 or provider_status == "RESOURCE_EXHAUSTED":
+                return self._send(429, {"error": "Gemini's free-tier limit was reached. Check your Google AI Studio usage limits or try again later."})
+            if error.code in (401, 403):
+                return self._send(502, {"error": "Gemini rejected the API key. Check that GEMINI_API_KEY is valid and the Gemini API is enabled."})
+            if error.code == 400:
+                return self._send(502, {"error": "Gemini rejected the request. Check the model setting and try again."})
+            return self._send(502, {"error": "Gemini is temporarily unavailable. Please try again later."})
         except (urllib.error.URLError, TimeoutError, KeyError, IndexError, TypeError, ValueError):
-            return self._send(502, {"error": "Qwen is temporarily unavailable. Please try again."})
+            return self._send(502, {"error": "Gemini is temporarily unavailable. Please try again later."})
 
     def do_GET(self):
         return self._send(405, {"error": "Use POST to send a chat message."})
