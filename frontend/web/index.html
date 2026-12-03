@@ -130,6 +130,26 @@
     .notice summary::-webkit-details-marker { display: none; }
     .notice p { margin: 7px 0 0; }
     .error { display: none; max-width: 900px; margin: 0 auto 3px; color: var(--error); font-size: 13px; }
+
+    .knowledge-dialog { width: min(680px, calc(100vw - 24px)); max-height: min(82vh, 760px); padding: 0; border: 1px solid var(--border); border-radius: 18px; color: var(--text); background: var(--sidebar); box-shadow: 0 24px 70px #0008; }
+    .knowledge-dialog::backdrop { background: #0009; backdrop-filter: blur(3px); }
+    .knowledge-inner { padding: 22px; }
+    .knowledge-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .knowledge-header h2 { margin: 0; font-size: 20px; }
+    .knowledge-close { width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--panel); }
+    .knowledge-copy { margin: 12px 0 16px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .knowledge-upload { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .knowledge-import { min-height: 40px; padding: 0 14px; border: 1px solid var(--border); border-radius: 11px; color: var(--accent-ink); background: var(--accent); font-weight: 650; }
+    .knowledge-status { min-height: 22px; margin: 10px 0; color: var(--muted); font-size: 12px; }
+    .knowledge-list { display: grid; gap: 8px; max-height: 42vh; overflow: auto; }
+    .knowledge-empty { padding: 18px; border: 1px dashed var(--border); border-radius: 12px; color: var(--subtle); font-size: 13px; text-align: center; }
+    .knowledge-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+    .knowledge-row-main { min-width: 0; }
+    .knowledge-row-name { overflow: hidden; color: var(--text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .knowledge-row-meta { margin-top: 4px; color: var(--subtle); font-size: 11px; }
+    .knowledge-delete { flex: 0 0 auto; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); background: transparent; }
+    .knowledge-delete:hover { color: var(--error); border-color: var(--error); }
+
     @media (max-width: 760px) {
       .app, .app.sidebar-collapsed { grid-template-columns: 1fr; }
       .icon-rail { display: none; }
@@ -176,6 +196,7 @@
       <div class="brand"><img class="mark" src="/briseis-logo.svg" alt=""><div>Briseis</div></div>
       <button class="nav-item new-chat" id="clear" type="button"><span class="nav-icon" aria-hidden="true">✎</span>New chat</button>
       <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
+      <button class="nav-item" id="knowledge-open" type="button"><span class="nav-icon" aria-hidden="true">▤</span>Knowledge base</button>
       <div class="sidebar-bottom">
         <div class="section-label">MODEL</div>
         <div class="model-card"><strong>Gemini Flash-Lite</strong><span>Cloud inference · Ready</span></div>
@@ -209,7 +230,20 @@
             </div>
           </form>
         </section>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Files are processed for this message only; reattach them if you ask a follow-up. Don’t include passwords or sensitive personal information. Briseis does not keep server-side chat history; Google’s terms apply.</p></details>
+        <dialog class="knowledge-dialog" id="knowledge-dialog" aria-labelledby="knowledge-title">
+          <div class="knowledge-inner">
+            <div class="knowledge-header"><h2 id="knowledge-title">Knowledge base</h2><button class="knowledge-close" id="knowledge-close" type="button" aria-label="Close">×</button></div>
+            <p class="knowledge-copy">Add searchable text documents. Files are sent to Vercel briefly for text extraction; extracted text stays in this browser on this device. Matching excerpts are sent to Google Gemini with your question to generate a reply. Do not add sensitive information.</p>
+            <div class="knowledge-upload">
+              <input class="file-input" id="knowledge-file-input" type="file" multiple accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv">
+              <button class="knowledge-import" id="knowledge-import" type="button">＋ Add documents</button>
+              <span class="file-help">PDF, DOCX, PPTX, XLSX, TXT, MD, CSV · up to 2.8 MB each</span>
+            </div>
+            <div class="knowledge-status" id="knowledge-status" aria-live="polite"></div>
+            <div class="knowledge-list" id="knowledge-list" aria-live="polite"></div>
+          </div>
+        </dialog>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -229,6 +263,170 @@
     const attachButton = document.getElementById('attach-button');
     const attachmentList = document.getElementById('attachment-list');
     const selectedFiles = [];
+
+    const knowledgeDialog = document.getElementById('knowledge-dialog');
+    const knowledgeInput = document.getElementById('knowledge-file-input');
+    const knowledgeList = document.getElementById('knowledge-list');
+    const knowledgeStatus = document.getElementById('knowledge-status');
+    const knowledgeMime = {'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.txt':'text/plain','.md':'text/markdown','.csv':'text/csv'};
+    const KNOWLEDGE_MAX_BYTES = 2_800_000;
+    const KNOWLEDGE_MAX_CONTEXT = 8_000;
+    const KNOWLEDGE_DB = 'briseis-knowledge-v1';
+
+    function openKnowledgeDB() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('Browser storage is unavailable.'));
+        const request = indexedDB.open(KNOWLEDGE_DB, 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('documents', {keyPath:'id'});
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(new Error('Could not open browser storage.'));
+      });
+    }
+    async function knowledgeRequest(mode, action) {
+      const db = await openKnowledgeDB();
+      return new Promise((resolve, reject) => {
+        const transaction = db.transaction('documents', mode);
+        const request = action(transaction.objectStore('documents'));
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(new Error('Could not update browser storage.'));
+        transaction.oncomplete = () => db.close();
+        transaction.onerror = () => reject(new Error('Could not update browser storage.'));
+      });
+    }
+    const getKnowledgeDocuments = () => knowledgeRequest('readonly', store => store.getAll());
+    const putKnowledgeDocument = value => knowledgeRequest('readwrite', store => store.put(value));
+    const deleteKnowledgeDocument = id => knowledgeRequest('readwrite', store => store.delete(id));
+
+    async function renderKnowledgeDocuments() {
+      knowledgeList.replaceChildren();
+      try {
+        const docs = (await getKnowledgeDocuments()).sort((a,b) => b.createdAt - a.createdAt);
+        if (!docs.length) {
+          const empty = document.createElement('div');
+          empty.className = 'knowledge-empty';
+          empty.textContent = 'No documents yet. Add a text document to build your personal knowledge base.';
+          knowledgeList.appendChild(empty);
+          return;
+        }
+        for (const doc of docs) {
+          const row = document.createElement('div');
+          row.className = 'knowledge-row';
+          const main = document.createElement('div');
+          main.className = 'knowledge-row-main';
+          const name = document.createElement('div');
+          name.className = 'knowledge-row-name';
+          name.textContent = doc.name;
+          const meta = document.createElement('div');
+          meta.className = 'knowledge-row-meta';
+          meta.textContent = doc.characters.toLocaleString() + ' characters · searchable on this device';
+          const remove = document.createElement('button');
+          remove.className = 'knowledge-delete';
+          remove.type = 'button';
+          remove.dataset.deleteKnowledge = doc.id;
+          remove.textContent = 'Remove';
+          main.append(name, meta);
+          row.append(main, remove);
+          knowledgeList.appendChild(row);
+        }
+      } catch (error) {
+        knowledgeStatus.textContent = error instanceof Error ? error.message : 'Browser storage could not be opened.';
+      }
+    }
+
+    function encodeBase64Bytes(bytes) {
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      return btoa(binary);
+    }
+    async function extractKnowledgeFile(file) {
+      const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+      if (!knowledgeMime[extension]) throw new Error('Supported knowledge files: PDF, DOCX, PPTX, XLSX, TXT, MD, and CSV.');
+      if (!file.size || file.size > KNOWLEDGE_MAX_BYTES) throw new Error('Each knowledge file must be under 2.8 MB.');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const response = await fetch('/api/knowledge', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({name:file.name,mimeType:knowledgeMime[extension],data:encodeBase64Bytes(bytes)})
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Could not extract text from this document.');
+      return data.text;
+    }
+
+    function knowledgeWords(value) {
+      const normalized = String(value || '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+      const stop = new Set(['yang','dan','untuk','dari','dengan','pada','adalah','ini','itu','the','and','for','from','with','what','when','where','who','how','why','does','can','are','was','were','have','has','had','you','your','this','that']);
+      return [...new Set((normalized.match(/[\p{L}\p{N}]{3,}/gu) || []).filter(word => !stop.has(word)))];
+    }
+    async function findRelevantKnowledge(query) {
+      try {
+        const terms = knowledgeWords(query);
+        if (!terms.length) return {context:'',sources:[]};
+        const docs = await getKnowledgeDocuments();
+        const candidates = [];
+        for (const doc of docs) {
+          const chunks = doc.text.match(/[\s\S]{1,900}/g) || [];
+          chunks.forEach((chunk, index) => {
+            let score = terms.reduce((sum, term) => sum + (chunk.toLocaleLowerCase().includes(term) ? 1 : 0), 0);
+            if (doc.name.toLocaleLowerCase().includes(query.toLocaleLowerCase())) score += 3;
+            if (chunk.toLocaleLowerCase().includes(query.toLocaleLowerCase())) score += 4;
+            if (score > 0) candidates.push({name:doc.name,chunk,score,index});
+          });
+        }
+        candidates.sort((a,b) => b.score - a.score || a.name.localeCompare(b.name) || a.index - b.index);
+        const chosen = [];
+        const perDoc = new Map();
+        let length = 0;
+        for (const item of candidates) {
+          if ((perDoc.get(item.name) || 0) >= 3) continue;
+          const entry = '\n[' + item.name + ']\n' + item.chunk.trim();
+          if (length + entry.length > KNOWLEDGE_MAX_CONTEXT) continue;
+          chosen.push(entry);
+          length += entry.length;
+          perDoc.set(item.name, (perDoc.get(item.name) || 0) + 1);
+          if (chosen.length >= 8) break;
+        }
+        const sources = [...new Set(chosen.map(item => item.match(/^\n\[([^\]]+)\]/)?.[1]).filter(Boolean))];
+        return {context:chosen.join('\n\n'),sources};
+      } catch (_) {
+        return {context:'',sources:[]};
+      }
+    }
+
+    document.getElementById('knowledge-open').addEventListener('click', async () => {
+      knowledgeStatus.textContent = '';
+      await renderKnowledgeDocuments();
+      knowledgeDialog.showModal();
+    });
+    document.getElementById('knowledge-close').addEventListener('click', () => knowledgeDialog.close());
+    document.getElementById('knowledge-import').addEventListener('click', () => knowledgeInput.click());
+    knowledgeInput.addEventListener('change', async () => {
+      const files = Array.from(knowledgeInput.files || []);
+      knowledgeInput.value = '';
+      let imported = 0;
+      for (const file of files) {
+        try {
+          knowledgeStatus.textContent = 'Extracting ' + file.name + '…';
+          const text = await extractKnowledgeFile(file);
+          if (!text.trim()) throw new Error('No readable text was found in ' + file.name + '.');
+          const id = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+          await putKnowledgeDocument({id,name:file.name,text,characters:text.length,createdAt:Date.now()});
+          imported += 1;
+        } catch (error) {
+          knowledgeStatus.textContent = error instanceof Error ? error.message : 'Could not add this document.';
+        }
+      }
+      await renderKnowledgeDocuments();
+      if (imported) knowledgeStatus.textContent = 'Imported ' + imported + ' file(s) into this browser.';
+    });
+    knowledgeList.addEventListener('click', async event => {
+      const button = event.target.closest('[data-delete-knowledge]');
+      if (!button) return;
+      await deleteKnowledgeDocument(button.dataset.deleteKnowledge);
+      await renderKnowledgeDocuments();
+      knowledgeStatus.textContent = 'Document removed from this browser.';
+    });
+
     const MAX_FILE_BYTES = 2_800_000;
     const MAX_FILES = 4;
     const mimeByExtension = {
@@ -277,6 +475,21 @@
         suggestions.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
         suggestions.srcdoc = grounding.searchSuggestions;
         item.appendChild(suggestions);
+      }
+
+      if (role === 'assistant' && Array.isArray(grounding.knowledgeSources) && grounding.knowledgeSources.length) {
+        const used = document.createElement('div');
+        used.className = 'grounding-sources';
+        const label = document.createElement('span');
+        label.className = 'grounding-sources-label';
+        label.textContent = 'Knowledge base';
+        used.appendChild(label);
+        for (const sourceName of grounding.knowledgeSources.slice(0, 5)) {
+          const source = document.createElement('span');
+          source.textContent = sourceName;
+          used.appendChild(source);
+        }
+        item.appendChild(used);
       }
       if (role === 'assistant' && Array.isArray(grounding.sources) && grounding.sources.length) {
         const sources = document.createElement('div');
@@ -402,10 +615,11 @@
       try {
         const attachments = [];
         for (const file of filesToSend) attachments.push(await encodeFile(file));
+        const knowledge = await findRelevantKnowledge(text);
         const response = await fetch('/api/chat', {
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({messages:messages.slice(-10), attachments})
+          body:JSON.stringify({messages:messages.slice(-10), attachments, knowledgeContext:knowledge.context})
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Briseis could not answer right now.');
@@ -413,7 +627,8 @@
         if (!answer) throw new Error('Briseis returned an empty reply. Please try again.');
         addMessage('assistant', answer, {
           sources: Array.isArray(data.sources) ? data.sources : [],
-          searchSuggestions: typeof data.searchSuggestions === 'string' ? data.searchSuggestions : ''
+          searchSuggestions: typeof data.searchSuggestions === 'string' ? data.searchSuggestions : '',
+          knowledgeSources: knowledge.sources
         });
         messages.push({role:'assistant', content:answer});
         selectedFiles.splice(0, filesToSend.length);
