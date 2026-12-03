@@ -103,6 +103,19 @@
     .grounding-sources a { color: var(--accent-strong); font-size: 12px; text-underline-offset: 2px; }
     .grounding-suggestions { display: block; width: 100%; height: 58px; margin-top: 9px; border: 0; background: transparent; }
     .composer { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 13px; box-shadow: 0 16px 44px var(--shadow); }
+    .attachment-list { display: flex; flex-wrap: wrap; gap: 7px; padding: 4px 6px 10px; }
+    .attachment-list[hidden] { display: none; }
+    .file-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 9px; border: 1px solid var(--border); border-radius: 999px; color: var(--text); background: var(--panel-raised); font-size: 12px; }
+    .file-chip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .remove-file { width: 20px; height: 20px; border: 0; border-radius: 50%; color: var(--muted); background: transparent; }
+    .remove-file:hover { color: var(--error); background: color-mix(in srgb, var(--error) 12%, transparent); }
+    .attachment-tools { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .attach-button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: transparent; }
+    .attach-button:hover { border-color: var(--accent); }
+    .file-help { color: var(--subtle); font-size: 11px; }
+    .file-input { display: none; }
+    .message-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
+    .message-file { padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 999px; font-size: 11px; opacity: .9; }
     textarea { width: 100%; min-height: 64px; max-height: 180px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; padding: 8px 8px 14px; }
     textarea::placeholder { color: var(--subtle); }
     .composer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 2px; }
@@ -133,6 +146,9 @@
       .suggestion { min-height: 62px; padding: 12px; font-size: 13px; }
       .message { max-width: 90%; }
       .hint { max-width: 160px; line-height: 1.35; }
+      .composer-bottom { align-items: flex-end; }
+      .attachment-tools { flex-wrap: wrap; gap: 6px; }
+      .file-help { flex-basis: 100%; }
     }
     @media (max-width: 420px) { .top-actions { gap: 10px; } .status { font-size: 11px; } .suggestions { grid-template-columns: 1fr; } }
   </style>
@@ -172,14 +188,16 @@
           <div class="messages" id="messages" aria-live="polite"></div>
           <div class="error" id="error" role="alert"></div>
           <form class="composer" id="chat-form">
-            <textarea id="prompt" maxlength="4000" placeholder="Ask Briseis anything…" aria-label="Message Briseis" required></textarea>
+            <input class="file-input" id="attachment-input" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,.docx,.pptx,.xlsx,.wav,.mp3,.aiff,.aif,.aac,.ogg,.flac">
+            <div class="attachment-list" id="attachment-list" aria-live="polite" hidden></div>
+            <textarea id="prompt" maxlength="4000" placeholder="Ask Briseis anything…" aria-label="Message Briseis"></textarea>
             <div class="composer-bottom">
-              <span class="hint">Enter to send · Shift + Enter for a new line</span>
+              <div class="attachment-tools"><button class="attach-button" id="attach-button" type="button"><span aria-hidden="true">＋</span> Attach files</button><span class="file-help">PDF, image, DOCX, PPTX, XLSX, audio · up to 2.8 MB</span></div>
               <div class="actions"><button class="clear-chat" type="button" id="clear-chat">Clear</button><button class="send" id="send" type="submit">Send</button></div>
             </div>
           </form>
         </section>
-        <details class="notice"><summary>Privacy info</summary><p>Messages are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. When Google Search grounding is enabled, Google may store prompts, context, and output for up to 30 days to provide grounded results and support system debugging. Don’t include passwords or sensitive personal information. Briseis does not keep server-side chat history; Google’s terms apply.</p></details>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Files are processed for this message only; reattach them if you ask a follow-up. Don’t include passwords or sensitive personal information. Briseis does not keep server-side chat history; Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -195,6 +213,21 @@
     const themeToggle = document.getElementById('theme-toggle');
     const themeIcon = document.getElementById('theme-icon');
     const messages = [];
+    const fileInput = document.getElementById('attachment-input');
+    const attachButton = document.getElementById('attach-button');
+    const attachmentList = document.getElementById('attachment-list');
+    const selectedFiles = [];
+    const MAX_FILE_BYTES = 2_800_000;
+    const MAX_FILES = 4;
+    const mimeByExtension = {
+      '.pdf':'application/pdf', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg',
+      '.webp':'image/webp', '.heic':'image/heic', '.heif':'image/heif',
+      '.wav':'audio/wav', '.mp3':'audio/mp3', '.aiff':'audio/aiff', '.aif':'audio/aiff',
+      '.aac':'audio/aac', '.ogg':'audio/ogg', '.flac':'audio/flac',
+      '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      '.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      '.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    };
 
     function setTheme(theme) {
       document.documentElement.dataset.theme = theme;
@@ -210,10 +243,21 @@
     setTheme(savedTheme === 'light' ? 'light' : 'dark');
     themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
-    function addMessage(role, text, grounding = {}) {
+    function addMessage(role, text, grounding = {}, filenames = []) {
       const item = document.createElement('div');
       item.className = 'message ' + role;
-      item.textContent = text;
+      item.append(document.createTextNode(text));
+      if (filenames.length) {
+        const fileRow = document.createElement('div');
+        fileRow.className = 'message-files';
+        for (const filename of filenames) {
+          const chip = document.createElement('span');
+          chip.className = 'message-file';
+          chip.textContent = '📎 ' + filename;
+          fileRow.appendChild(chip);
+        }
+        item.appendChild(fileRow);
+      }
       if (role === 'assistant' && typeof grounding.searchSuggestions === 'string' && grounding.searchSuggestions.trim()) {
         const suggestions = document.createElement('iframe');
         suggestions.className = 'grounding-suggestions';
@@ -252,30 +296,104 @@
       errorEl.style.display = 'none';
       welcome.hidden = false;
       promptBox.value = '';
+      selectedFiles.splice(0);
+      renderSelectedFiles();
       promptBox.focus();
     }
     function setBusy(busy) {
       send.disabled = busy;
       promptBox.disabled = busy;
+      attachButton.disabled = busy;
+      fileInput.disabled = busy;
       statusText.textContent = busy ? 'Thinking…' : 'Ready';
       statusDot.style.background = busy ? '#d6b832' : '#69c58e';
+    }
+
+    function renderSelectedFiles() {
+      attachmentList.replaceChildren();
+      attachmentList.hidden = selectedFiles.length === 0;
+      for (const file of selectedFiles) {
+        const chip = document.createElement('span');
+        chip.className = 'file-chip';
+        const name = document.createElement('span');
+        name.className = 'file-chip-name';
+        name.textContent = file.name;
+        const remove = document.createElement('button');
+        remove.className = 'remove-file';
+        remove.type = 'button';
+        remove.setAttribute('aria-label', 'Remove ' + file.name);
+        remove.textContent = '×';
+        remove.addEventListener('click', () => {
+          const index = selectedFiles.indexOf(file);
+          if (index >= 0) selectedFiles.splice(index, 1);
+          renderSelectedFiles();
+        });
+        chip.append(name, remove);
+        attachmentList.appendChild(chip);
+      }
+    }
+
+    attachButton.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', () => {
+      const incoming = Array.from(fileInput.files || []);
+      const currentBytes = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+      if (selectedFiles.length + incoming.length > MAX_FILES) {
+        errorEl.textContent = 'Attach up to 4 files at a time.';
+        errorEl.style.display = 'block';
+        fileInput.value = '';
+        return;
+      }
+      let addedBytes = 0;
+      for (const file of incoming) {
+        const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+        if (!mimeByExtension[extension]) {
+          errorEl.textContent = 'Supported files: PDF, images, DOCX, PPTX, XLSX, WAV, MP3, AIFF, AAC, OGG, or FLAC.';
+          errorEl.style.display = 'block';
+          continue;
+        }
+        addedBytes += file.size;
+        if (currentBytes + addedBytes > MAX_FILE_BYTES) {
+          errorEl.textContent = 'Keep the total attachment size below 2.8 MB.';
+          errorEl.style.display = 'block';
+          break;
+        }
+        if (selectedFiles.some((selected) => selected.name === file.name && selected.size === file.size)) continue;
+        selectedFiles.push(file);
+      }
+      renderSelectedFiles();
+      fileInput.value = '';
+    });
+
+    async function encodeFile(file) {
+      const buffer = await file.arrayBuffer();
+      const bytes = new Uint8Array(buffer);
+      let binary = '';
+      for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+      }
+      const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+      return {name:file.name, mimeType:mimeByExtension[extension], data:btoa(binary)};
     }
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const text = promptBox.value.trim();
-      if (!text || send.disabled) return;
+      if ((!text && !selectedFiles.length) || send.disabled) return;
+      const requestText = text || 'Please analyze the attached file(s).';
+      const filesToSend = selectedFiles.slice();
       errorEl.style.display = 'none';
       welcome.hidden = true;
-      addMessage('user', text);
-      messages.push({role:'user', content:text});
+      addMessage('user', requestText, {}, filesToSend.map((file) => file.name));
+      messages.push({role:'user', content:requestText});
       promptBox.value = '';
       setBusy(true);
       try {
+        const attachments = [];
+        for (const file of filesToSend) attachments.push(await encodeFile(file));
         const response = await fetch('/api/chat', {
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({messages:messages.slice(-10)})
+          body:JSON.stringify({messages:messages.slice(-10), attachments})
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Briseis could not answer right now.');
@@ -286,6 +404,8 @@
           searchSuggestions: typeof data.searchSuggestions === 'string' ? data.searchSuggestions : ''
         });
         messages.push({role:'assistant', content:answer});
+        selectedFiles.splice(0, filesToSend.length);
+        renderSelectedFiles();
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Connection error. Please try again.';
         errorEl.textContent = message;
