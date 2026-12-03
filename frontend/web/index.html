@@ -1,72 +1,187 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1020">
-  <meta name="description" content="Briseis — a personal AI chat assistant.">
+  <meta name="theme-color" content="#10110d">
+  <meta name="description" content="Briseis — a personal AI assistant.">
   <title>Briseis — AI Assistant</title>
   <style>
-    :root { color-scheme: dark; font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; background: #0b1020; color: #edf0fa; }
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      --bg: #10110d;
+      --sidebar: #171811;
+      --panel: #1b1c15;
+      --panel-raised: #22231b;
+      --border: #34352a;
+      --text: #f5f2e5;
+      --muted: #aaa78e;
+      --subtle: #777662;
+      --accent: #f1d34f;
+      --accent-strong: #dfbd32;
+      --accent-ink: #17160e;
+      --assistant: #1b1c15;
+      --user: #f1d34f;
+      --user-ink: #17160e;
+      --shadow: #0004;
+      --error: #e47a68;
+    }
+    html[data-theme="light"] {
+      color-scheme: light;
+      --bg: #faf9f3;
+      --sidebar: #f0eee4;
+      --panel: #fffef8;
+      --panel-raised: #f4f1e3;
+      --border: #e1ddca;
+      --text: #28271e;
+      --muted: #716f5d;
+      --subtle: #8b8976;
+      --accent: #e6bf2f;
+      --accent-strong: #d5ac1a;
+      --accent-ink: #201d0d;
+      --assistant: #fffef8;
+      --user: #f0d45f;
+      --user-ink: #211e10;
+      --shadow: #3a341508;
+      --error: #b84f40;
+    }
     * { box-sizing: border-box; }
-    body { margin: 0; min-height: 100vh; background: radial-gradient(70rem 36rem at 50% -16rem, #32367b 0%, #151a35 44%, #0b1020 75%); }
-    .shell { min-height: 100vh; max-width: 1040px; margin: 0 auto; padding: 0 24px; display: flex; flex-direction: column; }
-    header { height: 76px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #ffffff18; }
-    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; letter-spacing: .01em; }
-    .mark { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: white; font-weight: 800; background: linear-gradient(145deg, #776cff, #5144d5); box-shadow: 0 8px 24px #6257e544; }
-    .brand small { display: block; margin-top: 2px; color: #9ba5c0; font-size: 12px; font-weight: 500; }
-    .status { color: #a9b3cc; font-size: 13px; display: flex; gap: 8px; align-items: center; }
-    .dot { width: 8px; height: 8px; border-radius: 99px; background: #7c83a1; }
-    main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-    .welcome { text-align: center; margin: auto auto 24px; padding: 50px 0 4px; }
-    .welcome .mark { margin: 0 auto 22px; width: 68px; height: 68px; border-radius: 22px; font-size: 26px; }
-    h1 { margin: 0; font-size: clamp(32px, 5vw, 48px); letter-spacing: -.035em; }
-    .welcome p { margin: 12px 0 0; color: #aeb8d2; font-size: 16px; }
-    .chat { width: 100%; max-width: 800px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; padding-bottom: 22px; }
-    .messages { display: flex; flex-direction: column; gap: 14px; max-height: 46vh; overflow-y: auto; padding: 8px 2px; }
-    .message { max-width: min(78%, 640px); padding: 14px 17px; border-radius: 18px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .message.user { align-self: flex-end; background: #5049c8; border-bottom-right-radius: 6px; }
-    .message.assistant { align-self: flex-start; background: #171f34; border: 1px solid #293550; border-bottom-left-radius: 6px; }
-    .composer { background: #111a2c; border: 1px solid #2b3854; border-radius: 20px; padding: 14px; box-shadow: 0 18px 50px #0003; }
-    textarea { width: 100%; min-height: 64px; max-height: 180px; resize: vertical; border: 0; outline: 0; background: transparent; color: #f0f2fb; font: inherit; padding: 8px 8px 14px; }
-    textarea::placeholder { color: #8994af; }
-    .composer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 2px; }
-    .hint { color: #8994af; font-size: 12px; }
-    .actions { display: flex; gap: 8px; }
+    body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
     button { cursor: pointer; font: inherit; }
-    .clear { padding: 10px 13px; border: 1px solid #35415b; border-radius: 12px; color: #bec7db; background: #141e32; }
-    .send { padding: 11px 18px; border: 0; border-radius: 12px; color: white; font-weight: 650; background: linear-gradient(135deg, #6a61f0, #4e46c8); }
+    .app { min-height: 100vh; display: grid; grid-template-columns: 58px 248px minmax(0, 1fr); transition: grid-template-columns .2s; }
+    .icon-rail { min-height: 100vh; padding: 10px 8px; background: var(--bg); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .rail-button { width: 40px; height: 40px; border: 1px solid transparent; border-radius: 12px; display: grid; place-items: center; color: var(--muted); background: transparent; font-size: 20px; line-height: 1; }
+    .rail-button:hover { background: var(--panel); color: var(--text); }
+    .rail-button.active { color: var(--accent-ink); background: var(--accent); }
+    .rail-bottom { margin-top: auto; }
+    .app.sidebar-collapsed { grid-template-columns: 58px minmax(0, 1fr); }
+    .app.sidebar-collapsed .sidebar { display: none; }
+    .app.sidebar-collapsed #collapse-sidebar span { display: inline-block; transform: rotate(180deg); }
+    .sidebar { min-height: 100vh; padding: 18px 12px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 750; letter-spacing: .01em; }
+    .brand > div { font-family: "Segoe Script", "Brush Script MT", "Apple Chancery", cursive; font-size: 21px; font-weight: 600; letter-spacing: 0; white-space: nowrap; }
+    .mark { width: 42px; height: 42px; flex: 0 0 auto; display: block; object-fit: contain; }
+    html[data-theme="light"] .mark { filter: grayscale(1) brightness(0); }
+    .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; }
+    .section-label { margin: 34px 0 13px; color: var(--subtle); font-size: 11px; font-weight: 750; letter-spacing: .16em; }
+    .nav-item { min-height: 46px; display: flex; align-items: center; gap: 11px; padding: 0 13px; border: 1px solid transparent; border-radius: 12px; color: var(--text); background: transparent; text-align: left; }
+    .nav-item.active { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 25%, transparent); }
+    .nav-icon { width: 19px; height: 19px; display: grid; place-items: center; color: var(--accent-strong); font-size: 16px; }
+    .sidebar-actions { margin-top: 12px; }
+    .new-chat { width: 100%; min-height: 42px; justify-content: flex-start; border: 1px solid transparent; color: var(--text); background: transparent; }
+    .new-chat:hover { background: var(--panel); border-color: var(--border); }
+    .clear { width: 100%; min-height: 44px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); }
+    .sidebar-bottom { margin-top: auto; }
+    .model-card { padding: 13px; border: 1px solid var(--border); border-radius: 13px; background: var(--panel); }
+    .model-card strong { display: block; font-size: 13px; font-weight: 650; }
+    .model-card span { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; }
+    .main-panel { min-width: 0; min-height: 100vh; display: flex; flex-direction: column; }
+    .topbar { min-height: 76px; padding: 0 30px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-bottom: 1px solid var(--border); }
+    .page-heading strong { display: block; font-size: 14px; letter-spacing: .01em; }
+    .page-heading span { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+    .top-actions { display: flex; align-items: center; gap: 18px; }
+    .status { color: var(--muted); font-size: 12px; display: flex; gap: 8px; align-items: center; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 99px; background: #69c58e; }
+    .theme-toggle { min-width: 40px; height: 40px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); display: grid; place-items: center; }
+    .theme-toggle:hover, .clear:hover { border-color: var(--accent); }
+    main { flex: 1; min-height: 0; padding: 20px 30px 18px; display: flex; flex-direction: column; }
+    .welcome { width: 100%; max-width: 820px; margin: auto auto 18px; padding: 24px 0 6px; text-align: center; }
+    .welcome .mark { width: 70px; height: 70px; margin: 0 auto 20px; }
+    h1 { margin: 0; font-size: clamp(30px, 4vw, 46px); letter-spacing: -.04em; }
+    .welcome p { margin: 11px 0 0; color: var(--muted); font-size: 14px; }
+    .suggestions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 680px; margin: 34px auto 0; }
+    .suggestion { min-height: 68px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 13px; color: var(--text); background: var(--panel); text-align: left; transition: border-color .15s, transform .15s; }
+    .suggestion:hover { border-color: var(--accent); transform: translateY(-1px); }
+    .chat { width: 100%; max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .messages { display: flex; flex-direction: column; gap: 13px; max-height: 43vh; overflow-y: auto; padding: 8px 3px; }
+    .message { max-width: min(78%, 680px); padding: 13px 16px; border-radius: 17px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .message.user { align-self: flex-end; color: var(--user-ink); background: var(--user); border-bottom-right-radius: 6px; }
+    .message.assistant { align-self: flex-start; color: var(--text); background: var(--assistant); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+    .grounding-sources { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--border); }
+    .grounding-sources-label { flex-basis: 100%; color: var(--muted); font-size: 11px; }
+    .grounding-sources a { color: var(--accent-strong); font-size: 12px; text-underline-offset: 2px; }
+    .grounding-suggestions { display: block; width: 100%; height: 58px; margin-top: 9px; border: 0; background: transparent; }
+    .composer { background: var(--panel); border: 1px solid var(--border); border-radius: 18px; padding: 13px; box-shadow: 0 16px 44px var(--shadow); }
+    textarea { width: 100%; min-height: 64px; max-height: 180px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; padding: 8px 8px 14px; }
+    textarea::placeholder { color: var(--subtle); }
+    .composer-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px 2px; }
+    .hint { color: var(--subtle); font-size: 12px; }
+    .actions { display: flex; gap: 8px; }
+    .clear-chat { padding: 10px 13px; border: 1px solid var(--border); border-radius: 11px; color: var(--muted); background: transparent; }
+    .send { padding: 10px 18px; border: 0; border-radius: 11px; color: var(--accent-ink); font-weight: 700; background: var(--accent); }
+    .send:hover { background: var(--accent-strong); }
     .send:disabled { opacity: .55; cursor: wait; }
-    .notice { max-width: 800px; margin: 0 auto 22px; padding: 0 8px; color: #8692ad; font-size: 12px; text-align: center; line-height: 1.5; }
-    .error { display: none; max-width: 800px; margin: 0 auto 12px; color: #ffb6af; font-size: 14px; }
-    @media (max-width: 600px) { .shell { padding: 0 14px; } header { height: 66px; } .status { font-size: 12px; } .welcome { padding-top: 32px; } .message { max-width: 90%; } .hint { max-width: 160px; line-height: 1.35; } }
+    .notice { max-width: 900px; margin: 8px auto 0; padding: 0 8px; color: var(--subtle); font-size: 10px; text-align: center; line-height: 1.5; }
+    .notice summary { cursor: pointer; list-style: none; }
+    .notice summary::-webkit-details-marker { display: none; }
+    .notice p { margin: 7px 0 0; }
+    .error { display: none; max-width: 900px; margin: 0 auto 3px; color: var(--error); font-size: 13px; }
+    @media (max-width: 760px) {
+      .app, .app.sidebar-collapsed { grid-template-columns: 1fr; }
+      .icon-rail { display: none; }
+      .sidebar, .app.sidebar-collapsed .sidebar { min-height: 0; padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--border); display: flex; flex-direction: row; align-items: center; gap: 12px; }
+      .brand .mark { width: 38px; height: 38px; }
+      .section-label, .sidebar-bottom { display: none; }
+      .sidebar-actions { margin: 0 0 0 auto; }
+      .new-chat { width: auto; min-height: 40px; padding: 0 12px; }
+      .nav-item { min-height: 40px; padding: 0 12px; }
+      .topbar { min-height: 64px; padding: 0 16px; }
+      main { padding: 14px 15px 18px; }
+      .welcome { padding-top: 30px; }
+      .suggestions { margin-top: 24px; gap: 9px; }
+      .suggestion { min-height: 62px; padding: 12px; font-size: 13px; }
+      .message { max-width: 90%; }
+      .hint { max-width: 160px; line-height: 1.35; }
+    }
+    @media (max-width: 420px) { .top-actions { gap: 10px; } .status { font-size: 11px; } .suggestions { grid-template-columns: 1fr; } }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <header>
-      <div class="brand"><div class="mark">B</div><div>Briseis<small>Personal AI Assistant</small></div></div>
-      <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Ready</span></div>
-    </header>
-    <main>
-      <section class="welcome" id="welcome">
-        <div class="mark">B</div>
-        <h1>How can I help?</h1>
-        <p>Ask Briseis anything.</p>
-      </section>
-      <section class="chat" aria-label="Chat with Briseis">
-        <div class="messages" id="messages" aria-live="polite"></div>
-        <div class="error" id="error" role="alert"></div>
-        <form class="composer" id="chat-form">
-          <textarea id="prompt" maxlength="4000" placeholder="Message Briseis…" aria-label="Message Briseis" required></textarea>
-          <div class="composer-bottom">
-            <span class="hint">Enter to send · Shift + Enter for a new line</span>
-            <div class="actions"><button class="clear" id="clear" type="button">Clear</button><button class="send" id="send" type="submit">Send</button></div>
-          </div>
-        </form>
-      </section>
-      <p class="notice">Messages are sent to Google Gemini to generate replies. On the free tier, Google may use prompts and responses to improve its products. Don’t include passwords or sensitive personal information. Briseis does not keep server-side chat history; Google’s terms apply.</p>
-    </main>
+  <div class="app">
+    <nav class="icon-rail" aria-label="Quick navigation">
+      <button class="rail-button active" type="button" aria-label="Chat" title="Chat"><span aria-hidden="true">⌂</span></button>
+      <button class="rail-button" id="rail-new-chat" type="button" aria-label="New chat" title="New chat"><span aria-hidden="true">＋</span></button>
+      <div class="rail-bottom"><button class="rail-button" id="collapse-sidebar" type="button" aria-label="Collapse navigation" title="Collapse navigation"><span aria-hidden="true">‹</span></button></div>
+    </nav>
+    <aside class="sidebar" aria-label="Workspace">
+      <div class="brand"><img class="mark" src="/briseis-logo.svg" alt=""><div>Briseis</div></div>
+      <button class="nav-item new-chat" id="clear" type="button"><span class="nav-icon" aria-hidden="true">✎</span>New chat</button>
+      <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
+      <div class="sidebar-bottom">
+        <div class="section-label">MODEL</div>
+        <div class="model-card"><strong>Gemini Flash-Lite</strong><span>Cloud inference · Ready</span></div>
+      </div>
+    </aside>
+    <section class="main-panel">
+      <header class="topbar">
+        
+        <div class="top-actions">
+          <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Ready</span></div>
+          <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><span id="theme-icon" aria-hidden="true">☼</span></button>
+        </div>
+      </header>
+      <main>
+        <section class="welcome" id="welcome">
+          <img class="mark" src="/briseis-logo.svg" alt="">
+          <h1>How can I help you?</h1>
+          
+
+        </section>
+        <section class="chat" aria-label="Chat with Briseis">
+          <div class="messages" id="messages" aria-live="polite"></div>
+          <div class="error" id="error" role="alert"></div>
+          <form class="composer" id="chat-form">
+            <textarea id="prompt" maxlength="4000" placeholder="Ask Briseis anything…" aria-label="Message Briseis" required></textarea>
+            <div class="composer-bottom">
+              <span class="hint">Enter to send · Shift + Enter for a new line</span>
+              <div class="actions"><button class="clear-chat" type="button" id="clear-chat">Clear</button><button class="send" id="send" type="submit">Send</button></div>
+            </div>
+          </form>
+        </section>
+        <details class="notice"><summary>Privacy info</summary><p>Messages are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. When Google Search grounding is enabled, Google may store prompts, context, and output for up to 30 days to provide grounded results and support system debugging. Don’t include passwords or sensitive personal information. Briseis does not keep server-side chat history; Google’s terms apply.</p></details>
+      </main>
+    </section>
   </div>
   <script>
     const form = document.getElementById('chat-form');
@@ -77,20 +192,75 @@
     const errorEl = document.getElementById('error');
     const statusText = document.getElementById('status-text');
     const statusDot = document.getElementById('status-dot');
+    const themeToggle = document.getElementById('theme-toggle');
+    const themeIcon = document.getElementById('theme-icon');
     const messages = [];
-    function addMessage(role, text) {
+
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      const light = theme === 'light';
+      themeIcon.textContent = light ? '☾' : '☼';
+      themeToggle.setAttribute('aria-label', light ? 'Switch to dark mode' : 'Switch to light mode');
+      themeToggle.title = light ? 'Switch to dark mode' : 'Switch to light mode';
+      document.querySelector('meta[name="theme-color"]').content = light ? '#faf9f3' : '#10110d';
+      try { localStorage.setItem('briseis-theme', theme); } catch (_) {}
+    }
+    let savedTheme = '';
+    try { savedTheme = localStorage.getItem('briseis-theme') || ''; } catch (_) {}
+    setTheme(savedTheme === 'light' ? 'light' : 'dark');
+    themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+
+    function addMessage(role, text, grounding = {}) {
       const item = document.createElement('div');
       item.className = 'message ' + role;
       item.textContent = text;
+      if (role === 'assistant' && typeof grounding.searchSuggestions === 'string' && grounding.searchSuggestions.trim()) {
+        const suggestions = document.createElement('iframe');
+        suggestions.className = 'grounding-suggestions';
+        suggestions.title = 'Google Search suggestions';
+        suggestions.setAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
+        suggestions.srcdoc = grounding.searchSuggestions;
+        item.appendChild(suggestions);
+      }
+      if (role === 'assistant' && Array.isArray(grounding.sources) && grounding.sources.length) {
+        const sources = document.createElement('div');
+        sources.className = 'grounding-sources';
+        const label = document.createElement('span');
+        label.className = 'grounding-sources-label';
+        label.textContent = 'Sources';
+        sources.appendChild(label);
+        for (const source of grounding.sources.slice(0, 5)) {
+          try {
+            const url = new URL(source.url);
+            if (!['https:', 'http:'].includes(url.protocol)) continue;
+            const link = document.createElement('a');
+            link.href = url.href;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            link.textContent = String(source.title || url.hostname).slice(0, 100);
+            sources.appendChild(link);
+          } catch (_) {}
+        }
+        if (sources.querySelector('a')) item.appendChild(sources);
+      }
       messagesEl.appendChild(item);
       messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+    function clearChat() {
+      messages.length = 0;
+      messagesEl.replaceChildren();
+      errorEl.style.display = 'none';
+      welcome.hidden = false;
+      promptBox.value = '';
+      promptBox.focus();
     }
     function setBusy(busy) {
       send.disabled = busy;
       promptBox.disabled = busy;
       statusText.textContent = busy ? 'Thinking…' : 'Ready';
-      statusDot.style.background = busy ? '#f0b555' : '#58d9a4';
+      statusDot.style.background = busy ? '#d6b832' : '#69c58e';
     }
+
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
       const text = promptBox.value.trim();
@@ -111,7 +281,10 @@
         if (!response.ok) throw new Error(data.error || 'Briseis could not answer right now.');
         const answer = String(data.reply || '').trim();
         if (!answer) throw new Error('Briseis returned an empty reply. Please try again.');
-        addMessage('assistant', answer);
+        addMessage('assistant', answer, {
+          sources: Array.isArray(data.sources) ? data.sources : [],
+          searchSuggestions: typeof data.searchSuggestions === 'string' ? data.searchSuggestions : ''
+        });
         messages.push({role:'assistant', content:answer});
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Connection error. Please try again.';
@@ -128,13 +301,21 @@
         form.requestSubmit();
       }
     });
-    document.getElementById('clear').addEventListener('click', () => {
-      messages.length = 0;
-      messagesEl.replaceChildren();
-      errorEl.style.display = 'none';
-      welcome.hidden = false;
-      promptBox.value = '';
-      promptBox.focus();
+    document.getElementById('clear').addEventListener('click', clearChat);
+    document.getElementById('rail-new-chat').addEventListener('click', clearChat);
+    const appShell = document.querySelector('.app');
+    const collapseButton = document.getElementById('collapse-sidebar');
+    collapseButton.addEventListener('click', () => {
+      const collapsed = appShell.classList.toggle('sidebar-collapsed');
+      collapseButton.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
+      collapseButton.title = collapsed ? 'Expand navigation' : 'Collapse navigation';
+    });
+    document.getElementById('clear-chat').addEventListener('click', clearChat);
+    document.querySelectorAll('.suggestion').forEach((button) => {
+      button.addEventListener('click', () => {
+        promptBox.value = button.dataset.prompt || '';
+        promptBox.focus();
+      });
     });
   </script>
 </body>
