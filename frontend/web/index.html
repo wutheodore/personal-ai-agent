@@ -52,9 +52,8 @@
     .app { min-height: 100vh; display: grid; grid-template-columns: 264px minmax(0, 1fr); }
     .sidebar { min-height: 100vh; padding: 22px 16px 18px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
     .brand { display: flex; align-items: center; gap: 12px; font-weight: 750; letter-spacing: .01em; }
-    .mark { width: 42px; height: 42px; flex: 0 0 auto; }
-    .mark img { width: 100%; height: 100%; display: block; object-fit: contain; }
-    html[data-theme="light"] .mark img { filter: grayscale(1) brightness(0); }
+    .mark { width: 42px; height: 42px; flex: 0 0 auto; display: block; object-fit: contain; }
+    html[data-theme="light"] .mark { filter: grayscale(1) brightness(0); }
     .brand small { display: block; margin-top: 3px; color: var(--muted); font-size: 12px; font-weight: 500; }
     .section-label { margin: 34px 0 13px; color: var(--subtle); font-size: 11px; font-weight: 750; letter-spacing: .16em; }
     .nav-item { min-height: 46px; display: flex; align-items: center; gap: 11px; padding: 0 13px; border: 1px solid transparent; border-radius: 12px; color: var(--text); background: transparent; text-align: left; }
@@ -121,7 +120,7 @@
 <body>
   <div class="app">
     <aside class="sidebar" aria-label="Workspace">
-      <div class="brand"><div class="mark" aria-hidden="true"><img src="/briseis-logo.svg" alt=""></div><div>Briseis<small>Personal AI Assistant</small></div></div>
+      <div class="brand"><img class="mark" src="/briseis-logo.svg" alt=""><div>Briseis<small>Personal AI Assistant</small></div></div>
       <div class="section-label">WORKSPACE</div>
       <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
       <div class="sidebar-actions">
@@ -143,7 +142,7 @@
       </header>
       <main>
         <section class="welcome" id="welcome">
-          <div class="mark" aria-hidden="true"><img src="/briseis-logo.svg" alt=""></div>
+          <img class="mark" src="/briseis-logo.svg" alt="">
           <h1>How can I help you?</h1>
           <p>Your personal AI assistant.</p>
           <div class="suggestions" aria-label="Suggested prompts">
