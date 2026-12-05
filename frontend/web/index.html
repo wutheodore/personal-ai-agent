@@ -152,6 +152,11 @@
     .knowledge-row-meta { margin-top: 4px; color: var(--subtle); font-size: 11px; }
     .knowledge-delete { flex: 0 0 auto; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); background: transparent; }
     .knowledge-delete:hover { color: var(--error); border-color: var(--error); }
+    .voice-detector-warning { display: flex; align-items: flex-start; gap: 11px; margin: 12px 0 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--error) 58%, var(--border)); border-radius: 12px; color: var(--error); background: color-mix(in srgb, var(--error) 10%, var(--panel)); font-size: 13px; line-height: 1.5; }
+    .voice-detector-warning[hidden] { display: none; }
+    .voice-detector-warning-icon { flex: 0 0 22px; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-weight: 800; }
+    .voice-detector-warning p { margin: 0; }
+    .voice-detector-warning strong { font-weight: 750; }
     .voice-check-result { min-height: 54px; margin: 12px 0 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); font: inherit; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
     .voice-check-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .voice-check-selected { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
@@ -263,6 +268,10 @@
             </div>
             <div class="knowledge-status" id="voice-detector-status" aria-live="polite"></div>
             <pre class="voice-check-result" id="voice-detector-result" aria-live="polite" hidden></pre>
+            <div class="voice-detector-warning" id="voice-detector-result-warning" role="note" hidden>
+              <span class="voice-detector-warning-icon" aria-hidden="true">!</span>
+              <p id="voice-detector-result-warning-text"></p>
+            </div>
           </div>
         </dialog>
         <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio file and its filename to the Voice Checker Hugging Face Space for analysis. It analyzes up to 2 seconds, and its confidence is not calibrated. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
@@ -298,6 +307,8 @@
     const voiceDetectorRun = document.getElementById('voice-detector-run');
     const voiceDetectorStatus = document.getElementById('voice-detector-status');
     const voiceDetectorResult = document.getElementById('voice-detector-result');
+    const voiceDetectorResultWarning = document.getElementById('voice-detector-result-warning');
+    const voiceDetectorResultWarningText = document.getElementById('voice-detector-result-warning-text');
     let voiceDetectorFile = null;
     const knowledgeMime = {'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.txt':'text/plain','.md':'text/markdown','.csv':'text/csv'};
     const KNOWLEDGE_MAX_BYTES = 2_800_000;
@@ -484,6 +495,41 @@
     setTheme(savedTheme === 'light' ? 'light' : 'dark');
     themeToggle.addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
 
+    function appendVoiceWarning(target, text) {
+      if (typeof text !== 'string' || !text.trim()) return;
+      const warning = document.createElement('div');
+      warning.className = 'voice-detector-warning';
+      warning.setAttribute('role', 'note');
+      const icon = document.createElement('span');
+      icon.className = 'voice-detector-warning-icon';
+      icon.setAttribute('aria-hidden', 'true');
+      icon.textContent = '!';
+      const copy = document.createElement('p');
+      copy.textContent = text;
+      warning.append(icon, copy);
+      target.appendChild(warning);
+    }
+
+    function formatVoiceCheckerResponse(data) {
+      const warnings = [];
+      let visibleResult = data?.result;
+      if (typeof visibleResult === 'string') {
+        try {
+          const parsed = JSON.parse(visibleResult);
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) visibleResult = parsed;
+        } catch (_) {}
+      }
+      if (visibleResult && typeof visibleResult === 'object' && !Array.isArray(visibleResult)) {
+        visibleResult = {...visibleResult};
+        if (typeof visibleResult.warning === 'string') warnings.push(visibleResult.warning);
+        delete visibleResult.warning;
+      }
+      if (typeof data?.warning === 'string') warnings.push(data.warning);
+      if (typeof data?.note === 'string') warnings.push(data.note);
+      const result = typeof visibleResult === 'string' ? visibleResult : JSON.stringify(visibleResult, null, 2);
+      return {result, warning:[...new Set(warnings.map(value => value.trim()).filter(Boolean))].join('\n')};
+    }
+
     function addMessage(role, text, grounding = {}, filenames = []) {
       const item = document.createElement('div');
       item.className = 'message ' + role;
@@ -543,6 +589,7 @@
         }
         if (sources.querySelector('a')) item.appendChild(sources);
       }
+      if (role === 'assistant' && typeof grounding.voiceWarning === 'string') appendVoiceWarning(item, grounding.voiceWarning);
       messagesEl.appendChild(item);
       messagesEl.scrollTop = messagesEl.scrollHeight;
     }
@@ -663,10 +710,10 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Voice Checker could not analyze this audio.');
-        const result = typeof data.result === 'string' ? data.result : JSON.stringify(data.result, null, 2);
+        const {result, warning} = formatVoiceCheckerResponse(data);
         if (!result) throw new Error('Voice Checker returned an empty result.');
-        const answer = ['Voice Checker result:', result, '', String(data.note || 'This model analyzes up to 2 seconds. Treat its output as an indication, not proof.')].join(String.fromCharCode(10));
-        addMessage('assistant', answer);
+        const answer = ['Voice Checker result:', result, '', warning].filter(Boolean).join(String.fromCharCode(10));
+        addMessage('assistant', ['Voice Checker result:', result].join(String.fromCharCode(10)), {voiceWarning:warning});
         messages.push({role:'assistant', content:answer});
       } catch (error) {
         errorEl.textContent = error instanceof Error ? error.message : 'Voice Checker could not analyze this audio.';
@@ -685,6 +732,8 @@
       voiceDetectorStatus.textContent = '';
       voiceDetectorResult.textContent = '';
       voiceDetectorResult.hidden = true;
+      voiceDetectorResultWarningText.textContent = '';
+      voiceDetectorResultWarning.hidden = true;
       voiceDetectorRun.disabled = true;
       voiceDetectorDialog.showModal();
     });
@@ -695,6 +744,8 @@
       voiceDetectorInput.value = '';
       voiceDetectorResult.textContent = '';
       voiceDetectorResult.hidden = true;
+      voiceDetectorResultWarningText.textContent = '';
+      voiceDetectorResultWarning.hidden = true;
       if (!file) return;
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
       if (!['.wav', '.mp3'].includes(extension)) {
@@ -731,10 +782,12 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Voice Detector could not analyze this audio.');
-        const result = typeof data.result === 'string' ? data.result : JSON.stringify(data.result, null, 2);
+        const {result, warning} = formatVoiceCheckerResponse(data);
         if (!result) throw new Error('Voice Detector returned an empty result.');
-        voiceDetectorResult.textContent = result + String.fromCharCode(10, 10) + String(data.note || 'The model analyzes up to 2 seconds. Treat the result as an indication, not proof.');
+        voiceDetectorResult.textContent = result;
         voiceDetectorResult.hidden = false;
+        voiceDetectorResultWarningText.textContent = warning;
+        voiceDetectorResultWarning.hidden = !warning;
         voiceDetectorStatus.textContent = 'Analysis complete.';
       } catch (error) {
         voiceDetectorStatus.textContent = error instanceof Error ? error.message : 'Voice Detector could not analyze this audio.';
