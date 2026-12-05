@@ -152,6 +152,9 @@
     .knowledge-row-meta { margin-top: 4px; color: var(--subtle); font-size: 11px; }
     .knowledge-delete { flex: 0 0 auto; padding: 7px 10px; border: 1px solid var(--border); border-radius: 9px; color: var(--muted); background: transparent; }
     .knowledge-delete:hover { color: var(--error); border-color: var(--error); }
+    .voice-check-result { min-height: 54px; margin: 12px 0 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); font: inherit; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .voice-check-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .voice-check-selected { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
 
     @media (max-width: 760px) {
       .app, .app.sidebar-collapsed { grid-template-columns: 1fr; }
@@ -200,6 +203,7 @@
       <button class="nav-item new-chat" id="clear" type="button"><span class="nav-icon" aria-hidden="true">✎</span>New chat</button>
       <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
       <button class="nav-item" id="knowledge-open" type="button"><span class="nav-icon" aria-hidden="true">▤</span>Knowledge base</button>
+      <button class="nav-item" id="voice-detector-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">≋</span>Voice Detector</button>
       <div class="sidebar-bottom">
         <div class="section-label">MODEL</div>
         <div class="model-card"><strong>Gemini Flash-Lite</strong><span>Cloud inference · Ready</span></div>
@@ -247,6 +251,20 @@
             <div class="knowledge-list" id="knowledge-list" aria-live="polite"></div>
           </div>
         </dialog>
+        <dialog class="knowledge-dialog" id="voice-detector-dialog" aria-labelledby="voice-detector-title">
+          <div class="knowledge-inner">
+            <div class="knowledge-header"><h2 id="voice-detector-title">Voice Detector</h2><button class="knowledge-close" id="voice-detector-close" type="button" aria-label="Close">×</button></div>
+            <p class="knowledge-copy">Choose one WAV or MP3 file, then run the detector. The audio is sent to the Hugging Face Voice Checker Space for analysis. It analyzes up to 2 seconds; treat its result as an indication, not proof.</p>
+            <input class="file-input" id="voice-detector-file" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg">
+            <div class="voice-check-controls">
+              <button class="knowledge-import" id="voice-detector-choose" type="button">＋ Choose audio</button>
+              <span class="voice-check-selected" id="voice-detector-selected">No audio selected · up to 2.8 MB</span>
+              <button class="knowledge-import" id="voice-detector-run" type="button" disabled>Check audio</button>
+            </div>
+            <div class="knowledge-status" id="voice-detector-status" aria-live="polite"></div>
+            <pre class="voice-check-result" id="voice-detector-result" aria-live="polite" hidden></pre>
+          </div>
+        </dialog>
         <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio file and its filename to the Voice Checker Hugging Face Space for analysis. It analyzes up to 2 seconds, and its confidence is not calibrated. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
@@ -274,6 +292,13 @@
     const knowledgeInput = document.getElementById('knowledge-file-input');
     const knowledgeList = document.getElementById('knowledge-list');
     const knowledgeStatus = document.getElementById('knowledge-status');
+    const voiceDetectorDialog = document.getElementById('voice-detector-dialog');
+    const voiceDetectorInput = document.getElementById('voice-detector-file');
+    const voiceDetectorSelected = document.getElementById('voice-detector-selected');
+    const voiceDetectorRun = document.getElementById('voice-detector-run');
+    const voiceDetectorStatus = document.getElementById('voice-detector-status');
+    const voiceDetectorResult = document.getElementById('voice-detector-result');
+    let voiceDetectorFile = null;
     const knowledgeMime = {'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.txt':'text/plain','.md':'text/markdown','.csv':'text/csv'};
     const KNOWLEDGE_MAX_BYTES = 2_800_000;
     const KNOWLEDGE_MAX_CONTEXT = 8_000;
@@ -650,6 +675,71 @@
         setBusy(false);
         renderSelectedFiles();
         promptBox.focus();
+      }
+    });
+
+    document.getElementById('voice-detector-open').addEventListener('click', () => {
+      voiceDetectorInput.value = '';
+      voiceDetectorFile = null;
+      voiceDetectorSelected.textContent = 'No audio selected · up to 2.8 MB';
+      voiceDetectorStatus.textContent = '';
+      voiceDetectorResult.textContent = '';
+      voiceDetectorResult.hidden = true;
+      voiceDetectorRun.disabled = true;
+      voiceDetectorDialog.showModal();
+    });
+    document.getElementById('voice-detector-close').addEventListener('click', () => voiceDetectorDialog.close());
+    document.getElementById('voice-detector-choose').addEventListener('click', () => voiceDetectorInput.click());
+    voiceDetectorInput.addEventListener('change', () => {
+      const file = voiceDetectorInput.files?.[0] || null;
+      voiceDetectorInput.value = '';
+      voiceDetectorResult.textContent = '';
+      voiceDetectorResult.hidden = true;
+      if (!file) return;
+      const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+      if (!['.wav', '.mp3'].includes(extension)) {
+        voiceDetectorFile = null;
+        voiceDetectorSelected.textContent = 'Choose a WAV or MP3 file.';
+        voiceDetectorStatus.textContent = 'This detector accepts WAV and MP3 only.';
+        voiceDetectorRun.disabled = true;
+        return;
+      }
+      if (file.size < 1 || file.size > MAX_FILE_BYTES) {
+        voiceDetectorFile = null;
+        voiceDetectorSelected.textContent = file.name;
+        voiceDetectorStatus.textContent = file.size < 1 ? 'The selected file is empty.' : 'Keep the audio file below 2.8 MB.';
+        voiceDetectorRun.disabled = true;
+        return;
+      }
+      voiceDetectorFile = file;
+      voiceDetectorSelected.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
+      voiceDetectorStatus.textContent = '';
+      voiceDetectorRun.disabled = false;
+    });
+    voiceDetectorRun.addEventListener('click', async () => {
+      if (!voiceDetectorFile || voiceDetectorRun.disabled) return;
+      const file = voiceDetectorFile;
+      voiceDetectorRun.disabled = true;
+      voiceDetectorStatus.textContent = 'Analyzing audio…';
+      voiceDetectorResult.hidden = true;
+      try {
+        const audio = await encodeFile(file);
+        const response = await fetch('/api/voice-check', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(audio)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Voice Detector could not analyze this audio.');
+        const result = typeof data.result === 'string' ? data.result : JSON.stringify(data.result, null, 2);
+        if (!result) throw new Error('Voice Detector returned an empty result.');
+        voiceDetectorResult.textContent = result + String.fromCharCode(10, 10) + String(data.note || 'The model analyzes up to 2 seconds. Treat the result as an indication, not proof.');
+        voiceDetectorResult.hidden = false;
+        voiceDetectorStatus.textContent = 'Analysis complete.';
+      } catch (error) {
+        voiceDetectorStatus.textContent = error instanceof Error ? error.message : 'Voice Detector could not analyze this audio.';
+      } finally {
+        voiceDetectorRun.disabled = !voiceDetectorFile;
       }
     });
 
