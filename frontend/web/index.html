@@ -553,7 +553,7 @@
       voiceCheckNote.textContent = audioFiles.length > 1
         ? 'Choose one audio file at a time for Voice Checker.'
         : supportedAudioFiles.length !== 1
-          ? 'Voice Checker accepts WAV and MP3 only. Clicking the button sends that audio to the Hugging Face Space; it analyzes up to 2 seconds and is not proof of authenticity.'
+          ? 'Voice Checker accepts WAV and MP3 only. Attach a WAV or MP3 file to run this check.'
           : 'Clicking Check audio sends this audio file and its filename to the Hugging Face Space. It analyzes up to 2 seconds; the result is an indication, not proof.';
       for (const file of selectedFiles) {
         const chip = document.createElement('span');
