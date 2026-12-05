@@ -4,6 +4,9 @@
   "functions": {
     "api/chat.py": {
       "maxDuration": 45
+    },
+    "api/voice-check.py": {
+      "maxDuration": 45
     }
   }
 }
