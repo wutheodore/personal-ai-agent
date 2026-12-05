@@ -7,7 +7,7 @@ This directory is a separate, chat-only web entry point. It does not expose the 
 - Import the public repository wutheodore/personal-ai-agent.
 - Set the project root directory to frontend/web.
 - Use the Singapore function region (sin1) to keep the chat function close to Alibaba Cloud Model Studio's Singapore endpoint.
-- The website is static HTML; the only server function is api/chat.py.
+- The website is static HTML with server functions for chat, knowledge extraction, Voice Detector, and Image Generator.
 
 ## Required Vercel environment variables
 
