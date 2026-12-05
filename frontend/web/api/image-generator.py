@@ -10,8 +10,6 @@ SPACE_ORIGIN = "https://arpthef-ai-generate-image.hf.space"
 SPACE_URL = SPACE_ORIGIN + "/run/generate"
 MAX_BODY_BYTES = 16_000
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
-ALLOWED_MODELS = {"sdxl", "sd15"}
-ALLOWED_SIZES = {512, 768, 1024}
 
 
 def _allowed_origins():
@@ -83,34 +81,10 @@ class handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "Invalid image request."})
 
         prompt = body.get("prompt")
-        negative_prompt = body.get("negative_prompt", "")
-        model = body.get("model", "sdxl")
-        width = body.get("width", 512)
-        height = body.get("height", 512)
-        steps = body.get("steps", 20)
-        seed = body.get("seed", 3)
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 2000:
             return self._send(400, {"error": "Enter a prompt of up to 2,000 characters."})
-        if not isinstance(negative_prompt, str) or len(negative_prompt) > 2000:
-            return self._send(400, {"error": "The negative prompt must be 2,000 characters or fewer."})
-        if not isinstance(model, str) or model not in ALLOWED_MODELS:
-            return self._send(400, {"error": "Choose SDXL or SD 1.5."})
-        if type(width) is not int or width not in ALLOWED_SIZES or type(height) is not int or height not in ALLOWED_SIZES:
-            return self._send(400, {"error": "Image width and height must be 512, 768, or 1,024."})
-        if type(steps) is not int or not 10 <= steps <= 50:
-            return self._send(400, {"error": "Steps must be between 10 and 50."})
-        if type(seed) is not int or not 0 <= seed <= 2_147_483_647:
-            return self._send(400, {"error": "Seed must be a whole number from 0 to 2,147,483,647."})
 
-        request_body = json.dumps({
-            "prompt": prompt.strip(),
-            "negative_prompt": negative_prompt.strip(),
-            "model": model,
-            "width": width,
-            "height": height,
-            "steps": steps,
-            "seed": seed,
-        }).encode("utf-8")
+        request_body = json.dumps({"prompt": prompt.strip()}).encode("utf-8")
         request = urllib.request.Request(
             SPACE_URL,
             data=request_body,
