@@ -7,6 +7,9 @@
     },
     "api/voice-check.py": {
       "maxDuration": 45
+    },
+    "api/image-generator.py": {
+      "maxDuration": 45
     }
   }
 }
