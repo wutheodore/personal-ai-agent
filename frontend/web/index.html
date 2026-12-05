@@ -292,28 +292,10 @@
         <dialog class="knowledge-dialog" id="image-generator-dialog" aria-labelledby="image-generator-title">
           <div class="knowledge-inner">
             <div class="knowledge-header"><h2 id="image-generator-title">Image Generator</h2><button class="knowledge-close" id="image-generator-close" type="button" aria-label="Close">×</button></div>
-            <p class="knowledge-copy">Create an image from a text prompt. The prompt and generation settings are sent to the Hugging Face Image Generator Space. Generated images are hosted there temporarily; save a copy if you want to keep one.</p>
+            <p class="knowledge-copy">Create an image from a text prompt. The prompt is sent to the Hugging Face Image Generator Space. Generated images are hosted there temporarily; save a copy if you want to keep one.</p>
             <div class="image-generator-fields">
               <label class="wide" for="image-generator-prompt">Prompt
                 <textarea id="image-generator-prompt" maxlength="2000" placeholder="Describe the image you want…" required></textarea>
-              </label>
-              <label class="wide" for="image-generator-negative">Negative prompt (optional)
-                <textarea id="image-generator-negative" maxlength="2000" placeholder="Things to avoid in the image…"></textarea>
-              </label>
-              <label for="image-generator-model">Model
-                <select id="image-generator-model"><option value="sdxl">SDXL</option><option value="sd15">Stable Diffusion 1.5</option></select>
-              </label>
-              <label for="image-generator-width">Width
-                <select id="image-generator-width"><option>512</option><option>768</option><option>1024</option></select>
-              </label>
-              <label for="image-generator-height">Height
-                <select id="image-generator-height"><option>512</option><option>768</option><option>1024</option></select>
-              </label>
-              <label for="image-generator-steps">Steps (10–50)
-                <input id="image-generator-steps" type="number" min="10" max="50" step="1" value="20">
-              </label>
-              <label class="wide" for="image-generator-seed">Seed
-                <input id="image-generator-seed" type="number" min="0" max="2147483647" step="1" value="3">
               </label>
             </div>
             <div class="image-generator-actions">
@@ -364,12 +346,6 @@
     let voiceDetectorFile = null;
     const imageGeneratorDialog = document.getElementById('image-generator-dialog');
     const imageGeneratorPrompt = document.getElementById('image-generator-prompt');
-    const imageGeneratorNegative = document.getElementById('image-generator-negative');
-    const imageGeneratorModel = document.getElementById('image-generator-model');
-    const imageGeneratorWidth = document.getElementById('image-generator-width');
-    const imageGeneratorHeight = document.getElementById('image-generator-height');
-    const imageGeneratorSteps = document.getElementById('image-generator-steps');
-    const imageGeneratorSeed = document.getElementById('image-generator-seed');
     const imageGeneratorRun = document.getElementById('image-generator-run');
     const imageGeneratorStatus = document.getElementById('image-generator-status');
     const imageGeneratorResult = document.getElementById('image-generator-result');
@@ -876,18 +852,10 @@
     });
     imageGeneratorRun.addEventListener('click', async () => {
       const prompt = imageGeneratorPrompt.value.trim();
-      const negativePrompt = imageGeneratorNegative.value.trim();
-      const steps = Number(imageGeneratorSteps.value);
-      const seed = Number(imageGeneratorSeed.value);
       if (!prompt) {
         imageGeneratorStatus.textContent = 'Enter a prompt first.';
         imageGeneratorStatus.setAttribute('role', 'alert');
         imageGeneratorPrompt.focus();
-        return;
-      }
-      if (!Number.isInteger(steps) || steps < 10 || steps > 50 || !Number.isInteger(seed) || seed < 0 || seed > 2147483647) {
-        imageGeneratorStatus.textContent = 'Check that steps are 10–50 and seed is a valid non-negative whole number.';
-        imageGeneratorStatus.setAttribute('role', 'alert');
         return;
       }
       imageGeneratorRun.disabled = true;
@@ -898,15 +866,7 @@
         const response = await fetch('/api/image-generator', {
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({
-            prompt,
-            negative_prompt:negativePrompt,
-            model:imageGeneratorModel.value,
-            width:Number(imageGeneratorWidth.value),
-            height:Number(imageGeneratorHeight.value),
-            steps,
-            seed
-          })
+          body:JSON.stringify({prompt})
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Image Generator could not create an image.');
