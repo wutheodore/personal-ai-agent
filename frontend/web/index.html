@@ -113,6 +113,9 @@
     .attach-button { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: transparent; }
     .attach-button:hover { border-color: var(--accent); }
     .file-help { color: var(--subtle); font-size: 11px; }
+    .attach-button[hidden] { display: none; }
+    .voice-check-note { margin: 8px 4px 0; line-height: 1.45; }
+    .voice-check-note[hidden] { display: none; }
     .file-input { display: none; }
     .message-files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
     .message-file { padding: 3px 8px; border: 1px solid color-mix(in srgb, var(--border) 80%, transparent); border-radius: 999px; font-size: 11px; opacity: .9; }
@@ -225,9 +228,10 @@
             <div class="attachment-list" id="attachment-list" aria-live="polite" hidden></div>
             <textarea id="prompt" maxlength="4000" placeholder="Ask Briseis anything…" aria-label="Message Briseis"></textarea>
             <div class="composer-bottom">
-              <div class="attachment-tools"><button class="attach-button" id="attach-button" type="button"><span aria-hidden="true">＋</span> Attach files</button><span class="file-help">PDF, image, DOCX, PPTX, XLSX, audio · up to 2.8 MB</span></div>
+              <div class="attachment-tools"><button class="attach-button" id="attach-button" type="button"><span aria-hidden="true">＋</span> Attach files</button><button class="attach-button" id="voice-check-button" type="button" hidden>Check audio</button><span class="file-help">PDF, image, DOCX, PPTX, XLSX, audio · up to 2.8 MB</span></div>
               <div class="actions"><button class="clear-chat" type="button" id="clear-chat">Clear</button><button class="send" id="send" type="submit">Send</button></div>
             </div>
+            <p class="file-help voice-check-note" id="voice-check-note" hidden></p>
           </form>
         </section>
         <dialog class="knowledge-dialog" id="knowledge-dialog" aria-labelledby="knowledge-title">
@@ -243,7 +247,7 @@
             <div class="knowledge-list" id="knowledge-list" aria-live="polite"></div>
           </div>
         </dialog>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends only the selected WAV/MP3 to the Voice Checker Hugging Face Space for analysis. It analyzes up to 2 seconds, and its confidence is not calibrated. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -262,6 +266,8 @@
     const fileInput = document.getElementById('attachment-input');
     const attachButton = document.getElementById('attach-button');
     const attachmentList = document.getElementById('attachment-list');
+    const voiceCheckButton = document.getElementById('voice-check-button');
+    const voiceCheckNote = document.getElementById('voice-check-note');
     const selectedFiles = [];
 
     const knowledgeDialog = document.getElementById('knowledge-dialog');
@@ -529,6 +535,7 @@
       send.disabled = busy;
       promptBox.disabled = busy;
       attachButton.disabled = busy;
+      voiceCheckButton.disabled = busy || voiceCheckButton.dataset.available !== 'true';
       fileInput.disabled = busy;
       statusText.textContent = busy ? 'Thinking…' : 'Ready';
       statusDot.style.background = busy ? '#d6b832' : '#69c58e';
@@ -537,6 +544,17 @@
     function renderSelectedFiles() {
       attachmentList.replaceChildren();
       attachmentList.hidden = selectedFiles.length === 0;
+      const audioFiles = selectedFiles.filter((file) => mimeByExtension[file.name.slice(file.name.lastIndexOf('.')).toLowerCase()]?.startsWith('audio/'));
+      const supportedAudioFiles = audioFiles.filter((file) => ['.wav', '.mp3'].includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()));
+      voiceCheckButton.hidden = audioFiles.length === 0;
+      voiceCheckButton.dataset.available = audioFiles.length === 1 && supportedAudioFiles.length === 1 ? 'true' : 'false';
+      voiceCheckButton.disabled = voiceCheckButton.dataset.available !== 'true';
+      voiceCheckNote.hidden = audioFiles.length === 0;
+      voiceCheckNote.textContent = audioFiles.length > 1
+        ? 'Choose one audio file at a time for Voice Checker.'
+        : supportedAudioFiles.length !== 1
+          ? 'Voice Checker accepts WAV and MP3 only. Clicking the button sends that audio to the Hugging Face Space; it analyzes up to 2 seconds and is not proof of authenticity.'
+          : 'Clicking Check audio sends only this WAV/MP3 to the Hugging Face Space. It analyzes up to 2 seconds; the result is an indication, not proof.';
       for (const file of selectedFiles) {
         const chip = document.createElement('span');
         chip.className = 'file-chip';
@@ -599,6 +617,41 @@
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
       return {name:file.name, mimeType:mimeByExtension[extension], data:btoa(binary)};
     }
+
+    voiceCheckButton.addEventListener('click', async () => {
+      const audioFiles = selectedFiles.filter((file) => mimeByExtension[file.name.slice(file.name.lastIndexOf('.')).toLowerCase()]?.startsWith('audio/'));
+      const supportedAudioFiles = audioFiles.filter((file) => ['.wav', '.mp3'].includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()));
+      if (audioFiles.length !== 1 || supportedAudioFiles.length !== 1 || send.disabled) return;
+      const file = supportedAudioFiles[0];
+      const requestText = 'Check whether this audio may be AI-generated.';
+      errorEl.style.display = 'none';
+      welcome.hidden = true;
+      addMessage('user', requestText, {}, [file.name]);
+      messages.push({role:'user', content:requestText});
+      setBusy(true);
+      try {
+        const audio = await encodeFile(file);
+        const response = await fetch('/api/voice-check', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify(audio)
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Voice Checker could not analyze this audio.');
+        const result = typeof data.result === 'string' ? data.result : JSON.stringify(data.result, null, 2);
+        if (!result) throw new Error('Voice Checker returned an empty result.');
+        const answer = 'Voice Checker result:\\n' + result + '\\n\\n' + String(data.note || 'This model analyzes up to 2 seconds. Treat its output as an indication, not proof.');
+        addMessage('assistant', answer);
+        messages.push({role:'assistant', content:answer});
+      } catch (error) {
+        errorEl.textContent = error instanceof Error ? error.message : 'Voice Checker could not analyze this audio.';
+        errorEl.style.display = 'block';
+      } finally {
+        setBusy(false);
+        renderSelectedFiles();
+        promptBox.focus();
+      }
+    });
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
