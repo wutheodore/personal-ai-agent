@@ -160,6 +160,19 @@
     .voice-check-result { min-height: 54px; margin: 12px 0 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); font: inherit; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
     .voice-check-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .voice-check-selected { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .image-generator-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+    .image-generator-fields label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
+    .image-generator-fields .wide { grid-column: 1 / -1; }
+    .image-generator-fields input, .image-generator-fields select, .image-generator-fields textarea { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid var(--border); border-radius: 10px; color: var(--text); background: var(--panel); font: inherit; font-size: 13px; }
+    .image-generator-fields textarea { min-height: 82px; resize: vertical; }
+    .image-generator-fields input:focus, .image-generator-fields select:focus, .image-generator-fields textarea:focus { outline: 2px solid color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 1px; }
+    .image-generator-actions { display: flex; align-items: center; gap: 12px; margin-top: 16px; }
+    .image-generator-status { min-height: 20px; color: var(--muted); font-size: 12px; }
+    .image-generator-status[role="alert"] { color: var(--error); }
+    .image-generator-result { margin-top: 16px; padding: 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); text-align: center; }
+    .image-generator-result[hidden] { display: none; }
+    .image-generator-result img { display: block; max-width: 100%; max-height: 52vh; margin: 0 auto; border-radius: 8px; object-fit: contain; }
+    .image-generator-result a { display: inline-block; margin-top: 9px; color: var(--accent-strong); font-size: 12px; text-underline-offset: 2px; }
 
     @media (max-width: 760px) {
       .app, .app.sidebar-collapsed { grid-template-columns: 1fr; }
@@ -209,6 +222,7 @@
       <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
       <button class="nav-item" id="knowledge-open" type="button"><span class="nav-icon" aria-hidden="true">▤</span>Knowledge base</button>
       <button class="nav-item" id="voice-detector-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">≋</span>Voice Detector</button>
+      <button class="nav-item" id="image-generator-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">✧</span>Image Generator</button>
       <div class="sidebar-bottom">
         <div class="section-label">MODEL</div>
         <div class="model-card"><strong>Gemini Flash-Lite</strong><span>Cloud inference · Ready</span></div>
@@ -274,7 +288,44 @@
             </div>
           </div>
         </dialog>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio file and its filename to the Voice Checker Hugging Face Space for analysis. It analyzes up to 2 seconds, and its confidence is not calibrated. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
+        <dialog class="knowledge-dialog" id="image-generator-dialog" aria-labelledby="image-generator-title">
+          <div class="knowledge-inner">
+            <div class="knowledge-header"><h2 id="image-generator-title">Image Generator</h2><button class="knowledge-close" id="image-generator-close" type="button" aria-label="Close">×</button></div>
+            <p class="knowledge-copy">Create an image from a text prompt. The prompt and generation settings are sent to the Hugging Face Image Generator Space. Generated images are hosted there temporarily; save a copy if you want to keep one.</p>
+            <div class="image-generator-fields">
+              <label class="wide" for="image-generator-prompt">Prompt
+                <textarea id="image-generator-prompt" maxlength="2000" placeholder="Describe the image you want…" required></textarea>
+              </label>
+              <label class="wide" for="image-generator-negative">Negative prompt (optional)
+                <textarea id="image-generator-negative" maxlength="2000" placeholder="Things to avoid in the image…"></textarea>
+              </label>
+              <label for="image-generator-model">Model
+                <select id="image-generator-model"><option value="sdxl">SDXL</option><option value="sd15">Stable Diffusion 1.5</option></select>
+              </label>
+              <label for="image-generator-width">Width
+                <select id="image-generator-width"><option>512</option><option>768</option><option>1024</option></select>
+              </label>
+              <label for="image-generator-height">Height
+                <select id="image-generator-height"><option>512</option><option>768</option><option>1024</option></select>
+              </label>
+              <label for="image-generator-steps">Steps (10–50)
+                <input id="image-generator-steps" type="number" min="10" max="50" step="1" value="20">
+              </label>
+              <label class="wide" for="image-generator-seed">Seed
+                <input id="image-generator-seed" type="number" min="0" max="2147483647" step="1" value="3">
+              </label>
+            </div>
+            <div class="image-generator-actions">
+              <button class="knowledge-import" id="image-generator-run" type="button">Generate image</button>
+              <div class="image-generator-status" id="image-generator-status" role="status" aria-live="polite"></div>
+            </div>
+            <div class="image-generator-result" id="image-generator-result" hidden>
+              <img id="image-generator-image" alt="Generated image">
+              <a id="image-generator-download" target="_blank" rel="noopener noreferrer">Open or save image</a>
+            </div>
+          </div>
+        </dialog>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio file and its filename to the Voice Checker Hugging Face Space for analysis. It analyzes up to 2 seconds, and its confidence is not calibrated. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -310,6 +361,19 @@
     const voiceDetectorResultWarning = document.getElementById('voice-detector-result-warning');
     const voiceDetectorResultWarningText = document.getElementById('voice-detector-result-warning-text');
     let voiceDetectorFile = null;
+    const imageGeneratorDialog = document.getElementById('image-generator-dialog');
+    const imageGeneratorPrompt = document.getElementById('image-generator-prompt');
+    const imageGeneratorNegative = document.getElementById('image-generator-negative');
+    const imageGeneratorModel = document.getElementById('image-generator-model');
+    const imageGeneratorWidth = document.getElementById('image-generator-width');
+    const imageGeneratorHeight = document.getElementById('image-generator-height');
+    const imageGeneratorSteps = document.getElementById('image-generator-steps');
+    const imageGeneratorSeed = document.getElementById('image-generator-seed');
+    const imageGeneratorRun = document.getElementById('image-generator-run');
+    const imageGeneratorStatus = document.getElementById('image-generator-status');
+    const imageGeneratorResult = document.getElementById('image-generator-result');
+    const imageGeneratorImage = document.getElementById('image-generator-image');
+    const imageGeneratorDownload = document.getElementById('image-generator-download');
     const knowledgeMime = {'.pdf':'application/pdf','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation','.xlsx':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','.txt':'text/plain','.md':'text/markdown','.csv':'text/csv'};
     const KNOWLEDGE_MAX_BYTES = 2_800_000;
     const KNOWLEDGE_MAX_CONTEXT = 8_000;
@@ -793,6 +857,71 @@
         voiceDetectorStatus.textContent = error instanceof Error ? error.message : 'Voice Detector could not analyze this audio.';
       } finally {
         voiceDetectorRun.disabled = !voiceDetectorFile;
+      }
+    });
+
+    document.getElementById('image-generator-open').addEventListener('click', () => {
+      imageGeneratorStatus.textContent = '';
+      imageGeneratorStatus.removeAttribute('role');
+      imageGeneratorResult.hidden = true;
+      imageGeneratorDialog.showModal();
+      imageGeneratorPrompt.focus();
+    });
+    document.getElementById('image-generator-close').addEventListener('click', () => imageGeneratorDialog.close());
+    imageGeneratorImage.addEventListener('error', () => {
+      imageGeneratorResult.hidden = true;
+      imageGeneratorStatus.textContent = 'The temporary image link could not be opened. Please generate it again.';
+      imageGeneratorStatus.setAttribute('role', 'alert');
+    });
+    imageGeneratorRun.addEventListener('click', async () => {
+      const prompt = imageGeneratorPrompt.value.trim();
+      const negativePrompt = imageGeneratorNegative.value.trim();
+      const steps = Number(imageGeneratorSteps.value);
+      const seed = Number(imageGeneratorSeed.value);
+      if (!prompt) {
+        imageGeneratorStatus.textContent = 'Enter a prompt first.';
+        imageGeneratorStatus.setAttribute('role', 'alert');
+        imageGeneratorPrompt.focus();
+        return;
+      }
+      if (!Number.isInteger(steps) || steps < 10 || steps > 50 || !Number.isInteger(seed) || seed < 0 || seed > 2147483647) {
+        imageGeneratorStatus.textContent = 'Check that steps are 10–50 and seed is a valid non-negative whole number.';
+        imageGeneratorStatus.setAttribute('role', 'alert');
+        return;
+      }
+      imageGeneratorRun.disabled = true;
+      imageGeneratorStatus.textContent = 'Generating image… This may take a little while.';
+      imageGeneratorStatus.setAttribute('role', 'status');
+      imageGeneratorResult.hidden = true;
+      try {
+        const response = await fetch('/api/image-generator', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            prompt,
+            negative_prompt:negativePrompt,
+            model:imageGeneratorModel.value,
+            width:Number(imageGeneratorWidth.value),
+            height:Number(imageGeneratorHeight.value),
+            steps,
+            seed
+          })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Image Generator could not create an image.');
+        const imageUrl = new URL(String(data.imageUrl || ''), location.origin);
+        if (imageUrl.protocol !== 'https:' || imageUrl.hostname !== 'arpthef-ai-generate-image.hf.space') {
+          throw new Error('Image Generator returned an invalid image link.');
+        }
+        imageGeneratorImage.src = imageUrl.href;
+        imageGeneratorDownload.href = imageUrl.href;
+        imageGeneratorResult.hidden = false;
+        imageGeneratorStatus.textContent = 'Image ready · ' + data.width + ' × ' + data.height;
+      } catch (error) {
+        imageGeneratorStatus.textContent = error instanceof Error ? error.message : 'Image Generator could not create an image. Please try again.';
+        imageGeneratorStatus.setAttribute('role', 'alert');
+      } finally {
+        imageGeneratorRun.disabled = false;
       }
     });
 
