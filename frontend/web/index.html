@@ -247,7 +247,7 @@
             <div class="knowledge-list" id="knowledge-list" aria-live="polite"></div>
           </div>
         </dialog>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends only the selected WAV/MP3 to the Voice Checker Hugging Face Space for analysis. It analyzes up to 2 seconds, and its confidence is not calibrated. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio file and its filename to the Voice Checker Hugging Face Space for analysis. It analyzes up to 2 seconds, and its confidence is not calibrated. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -554,7 +554,7 @@
         ? 'Choose one audio file at a time for Voice Checker.'
         : supportedAudioFiles.length !== 1
           ? 'Voice Checker accepts WAV and MP3 only. Clicking the button sends that audio to the Hugging Face Space; it analyzes up to 2 seconds and is not proof of authenticity.'
-          : 'Clicking Check audio sends only this WAV/MP3 to the Hugging Face Space. It analyzes up to 2 seconds; the result is an indication, not proof.';
+          : 'Clicking Check audio sends this audio file and its filename to the Hugging Face Space. It analyzes up to 2 seconds; the result is an indication, not proof.';
       for (const file of selectedFiles) {
         const chip = document.createElement('span');
         chip.className = 'file-chip';
@@ -640,7 +640,7 @@
         if (!response.ok) throw new Error(data.error || 'Voice Checker could not analyze this audio.');
         const result = typeof data.result === 'string' ? data.result : JSON.stringify(data.result, null, 2);
         if (!result) throw new Error('Voice Checker returned an empty result.');
-        const answer = 'Voice Checker result:\\n' + result + '\\n\\n' + String(data.note || 'This model analyzes up to 2 seconds. Treat its output as an indication, not proof.');
+        const answer = ['Voice Checker result:', result, '', String(data.note || 'This model analyzes up to 2 seconds. Treat its output as an indication, not proof.')].join(String.fromCharCode(10));
         addMessage('assistant', answer);
         messages.push({role:'assistant', content:answer});
       } catch (error) {
