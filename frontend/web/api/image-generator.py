@@ -93,7 +93,7 @@ class handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": "Enter a prompt of up to 2,000 characters."})
         if not isinstance(negative_prompt, str) or len(negative_prompt) > 2000:
             return self._send(400, {"error": "The negative prompt must be 2,000 characters or fewer."})
-        if model not in ALLOWED_MODELS:
+        if not isinstance(model, str) or model not in ALLOWED_MODELS:
             return self._send(400, {"error": "Choose SDXL or SD 1.5."})
         if type(width) is not int or width not in ALLOWED_SIZES or type(height) is not int or height not in ALLOWED_SIZES:
             return self._send(400, {"error": "Image width and height must be 512, 768, or 1,024."})
