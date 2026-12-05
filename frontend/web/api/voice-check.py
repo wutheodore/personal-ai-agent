@@ -46,7 +46,7 @@ class handler(BaseHTTPRequestHandler):
         } or set(DEFAULT_ORIGINS)
         for variable in ("VERCEL_URL", "VERCEL_BRANCH_URL"):
             hostname = os.environ.get(variable, "").strip().lower().rstrip(".")
-            if re.fullmatch(r"[a-z0-9.-]+\\.vercel\\.app", hostname):
+            if re.fullmatch(r"[a-z0-9.-]+\.vercel\.app", hostname):
                 allowed.add("https://" + hostname)
         if origin not in allowed:
             return self._send(403, {"error": "This website origin is not allowed."})
