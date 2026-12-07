@@ -7,7 +7,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://arpthef-ai-generate-image.hf.space"
-SPACE_URL = SPACE_ORIGIN + "/run/generate"
+SPACE_URL = SPACE_ORIGIN + "/gradio_api/run/generate"
 MAX_BODY_BYTES = 16_000
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
 
