@@ -15,6 +15,8 @@ DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
 AUDIO_TYPES = {
     ".wav": "audio/wav",
     ".mp3": "audio/mp3",
+    ".ogg": "audio/ogg",
+    ".mp4": "video/mp4",
 }
 
 def _safe_name(value):
@@ -70,11 +72,11 @@ class handler(BaseHTTPRequestHandler):
         mime_type = body.get("mimeType")
         encoded = body.get("data")
         if not isinstance(name, str) or not isinstance(encoded, str):
-            return self._send(400, {"error": "Choose a WAV or MP3 audio file."})
+            return self._send(400, {"error": "Choose a WAV, MP3, OGG, or MP4 file."})
         extension = os.path.splitext(name.lower())[1]
         expected_mime = AUDIO_TYPES.get(extension)
         if not expected_mime or mime_type != expected_mime:
-            return self._send(400, {"error": "Voice Checker accepts WAV and MP3 files only."})
+            return self._send(400, {"error": "Voice Checker accepts WAV, MP3, OGG, and MP4 files."})
         if len(encoded) > (MAX_AUDIO_BYTES * 4 // 3 + 8):
             return self._send(413, {"error": "The audio file is too large. Keep it below 2.8 MB."})
         try:
@@ -123,7 +125,7 @@ class handler(BaseHTTPRequestHandler):
             if error.code == 413:
                 return self._send(413, {"error": "Voice Checker rejected the audio because it is too large."})
             if error.code == 422:
-                return self._send(400, {"error": "Voice Checker could not process this audio format. Try a WAV or MP3 file."})
+                return self._send(400, {"error": "Voice Checker could not process this file. Try WAV, MP3, OGG, or MP4 with an audio track."})
             if error.code == 429:
                 return self._send(429, {"error": "Voice Checker is temporarily rate-limited. Try again later."})
             return self._send(502, {"error": "Voice Checker is temporarily unavailable. Please try again later."})
@@ -131,7 +133,7 @@ class handler(BaseHTTPRequestHandler):
             return self._send(502, {"error": "Could not reach Voice Checker. Please try again later."})
 
     def do_GET(self):
-        return self._send(405, {"error": "Use POST to analyze one WAV or MP3 file."})
+        return self._send(405, {"error": "Use POST to analyze one WAV, MP3, OGG, or MP4 file."})
 
     def log_message(self, format, *args):
         return
