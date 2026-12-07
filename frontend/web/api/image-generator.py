@@ -7,8 +7,9 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://arpthef-ai-generate-image.hf.space"
-SPACE_URL = SPACE_ORIGIN + "/gradio_api/run/generate"
+SPACE_CALL_URL = SPACE_ORIGIN + "/gradio_api/call/generate"
 MAX_BODY_BYTES = 16_000
+MAX_SPACE_RESPONSE_BYTES = 2_000_000
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
 
 
@@ -27,9 +28,19 @@ def _allowed_origins():
 
 
 def _image_url(payload):
-    output = payload.get("output") if isinstance(payload, dict) else None
-    candidates = output if isinstance(output, list) else [output]
+    if isinstance(payload, dict):
+        candidates = payload.get("data", payload.get("output", [payload]))
+    else:
+        candidates = payload
+    if not isinstance(candidates, list):
+        candidates = [candidates]
+
     for candidate in candidates:
+        if isinstance(candidate, str) and candidate.startswith("https://"):
+            parsed = urllib.parse.urlparse(candidate)
+            if parsed.hostname == urllib.parse.urlparse(SPACE_ORIGIN).hostname:
+                return candidate
+            continue
         if not isinstance(candidate, dict):
             continue
         mime = candidate.get("mime_type")
@@ -46,6 +57,58 @@ def _image_url(payload):
             file_path = urllib.parse.quote(path.strip(), safe="/")
             return SPACE_ORIGIN + "/gradio_api/file=" + file_path
     return None
+
+
+def _completed_result(raw):
+    if len(raw) > MAX_SPACE_RESPONSE_BYTES:
+        raise ValueError("The image service returned an unexpectedly large response.")
+
+    event_name = ""
+    data_lines = []
+    for line in raw.decode("utf-8").splitlines():
+        if line.startswith("event:"):
+            event_name = line.partition(":")[2].strip()
+        elif line.startswith("data:"):
+            data_lines.append(line.partition(":")[2].strip())
+        elif not line.strip() and event_name:
+            if event_name == "complete":
+                return json.loads("\n".join(data_lines))
+            if event_name == "error":
+                raise ValueError("The image service could not complete the request.")
+            event_name = ""
+            data_lines = []
+
+    if event_name == "complete" and data_lines:
+        return json.loads("\n".join(data_lines))
+    raise ValueError("The image service returned no completed result.")
+
+
+def _generate_image(prompt):
+    request_body = json.dumps({"data": [prompt.strip()]}).encode("utf-8")
+    request = urllib.request.Request(
+        SPACE_CALL_URL,
+        data=request_body,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=20) as response:
+        raw = response.read(64_001)
+    if len(raw) > 64_000:
+        raise ValueError("The image service returned an invalid request identifier.")
+    submission = json.loads(raw.decode("utf-8"))
+    event_id = submission.get("event_id") if isinstance(submission, dict) else None
+    if not isinstance(event_id, str) or not event_id:
+        raise ValueError("The image service did not accept the request.")
+
+    result_url = SPACE_CALL_URL + "/" + urllib.parse.quote(event_id, safe="")
+    result_request = urllib.request.Request(
+        result_url,
+        headers={"Accept": "text/event-stream"},
+        method="GET",
+    )
+    with urllib.request.urlopen(result_request, timeout=40) as response:
+        raw = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
+    return _completed_result(raw)
 
 
 class handler(BaseHTTPRequestHandler):
@@ -84,22 +147,8 @@ class handler(BaseHTTPRequestHandler):
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 2000:
             return self._send(400, {"error": "Enter a prompt of up to 2,000 characters."})
 
-        request_body = json.dumps({"prompt": prompt.strip()}).encode("utf-8")
-        request = urllib.request.Request(
-            SPACE_URL,
-            data=request_body,
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(request, timeout=40) as response:
-                raw = response.read(2_000_001)
-            if len(raw) > 2_000_000:
-                return self._send(502, {"error": "The image service returned an unexpectedly large response."})
-            try:
-                result = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                return self._send(502, {"error": "The image service returned an unreadable response."})
+            result = _generate_image(prompt)
             image_url = _image_url(result)
             if not image_url:
                 return self._send(502, {"error": "The image service did not return a displayable image. Please try again."})
@@ -108,13 +157,13 @@ class handler(BaseHTTPRequestHandler):
             print(f"Image Generator request failed: HTTP {error.code}")
             if error.code in (401, 403):
                 return self._send(502, {"error": "The Image Generator Space denied the request."})
-            if error.code == 422:
-                return self._send(400, {"error": "The Image Generator could not process these settings."})
             if error.code == 429:
                 return self._send(429, {"error": "The Image Generator is busy. Wait a moment and try again."})
             return self._send(502, {"error": "The Image Generator is temporarily unavailable. Please try again."})
         except (urllib.error.URLError, TimeoutError, OSError):
             return self._send(502, {"error": "Could not reach the Image Generator. The Space may be starting; try again shortly."})
+        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
+            return self._send(502, {"error": "The Image Generator returned an unusable response. Please try again."})
 
     def do_GET(self):
         return self._send(405, {"error": "Use POST to generate an image."})
