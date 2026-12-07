@@ -662,7 +662,7 @@
     function renderSelectedFiles() {
       attachmentList.replaceChildren();
       attachmentList.hidden = selectedFiles.length === 0;
-      const audioFiles = selectedFiles.filter(isVoiceCheckFile);
+      const audioFiles = selectedFiles.filter((file) => mimeByExtension[file.name.slice(file.name.lastIndexOf('.')).toLowerCase()]?.startsWith('audio/') || file.name.toLowerCase().endsWith('.mp4'));
       const supportedAudioFiles = audioFiles.filter(isVoiceCheckFile);
       voiceCheckButton.hidden = audioFiles.length === 0;
       voiceCheckButton.dataset.available = audioFiles.length === 1 && supportedAudioFiles.length === 1 ? 'true' : 'false';
@@ -737,7 +737,7 @@
     }
 
     voiceCheckButton.addEventListener('click', async () => {
-      const audioFiles = selectedFiles.filter(isVoiceCheckFile);
+      const audioFiles = selectedFiles.filter((file) => mimeByExtension[file.name.slice(file.name.lastIndexOf('.')).toLowerCase()]?.startsWith('audio/') || file.name.toLowerCase().endsWith('.mp4'));
       const supportedAudioFiles = audioFiles.filter(isVoiceCheckFile);
       if (audioFiles.length !== 1 || supportedAudioFiles.length !== 1 || send.disabled) return;
       const file = supportedAudioFiles[0];
