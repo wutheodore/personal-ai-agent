@@ -877,7 +877,7 @@
         imageGeneratorImage.src = imageUrl.href;
         imageGeneratorDownload.href = imageUrl.href;
         imageGeneratorResult.hidden = false;
-        imageGeneratorStatus.textContent = 'Image ready · ' + data.width + ' × ' + data.height;
+        imageGeneratorStatus.textContent = 'Image ready.';
       } catch (error) {
         imageGeneratorStatus.textContent = error instanceof Error ? error.message : 'Image Generator could not create an image. Please try again.';
         imageGeneratorStatus.setAttribute('role', 'alert');
