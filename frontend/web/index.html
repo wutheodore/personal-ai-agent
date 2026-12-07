@@ -248,7 +248,7 @@
           <div class="messages" id="messages" aria-live="polite"></div>
           <div class="error" id="error" role="alert"></div>
           <form class="composer" id="chat-form">
-            <input class="file-input" id="attachment-input" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,.docx,.pptx,.xlsx,.wav,.mp3,.aiff,.aif,.aac,.ogg,.flac">
+            <input class="file-input" id="attachment-input" type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif,.docx,.pptx,.xlsx,.wav,.mp3,.mp4,.aiff,.aif,.aac,.ogg,.flac">
             <div class="attachment-list" id="attachment-list" aria-live="polite" hidden></div>
             <textarea id="prompt" maxlength="4000" placeholder="Ask Briseis anything…" aria-label="Message Briseis"></textarea>
             <div class="composer-bottom">
@@ -274,8 +274,8 @@
         <dialog class="knowledge-dialog" id="voice-detector-dialog" aria-labelledby="voice-detector-title">
           <div class="knowledge-inner">
             <div class="knowledge-header"><h2 id="voice-detector-title">Voice Detector</h2><button class="knowledge-close" id="voice-detector-close" type="button" aria-label="Close">×</button></div>
-            <p class="knowledge-copy">Choose one WAV or MP3 file, then run the detector. The audio is sent to the Hugging Face Voice Checker Space for analysis. It analyzes up to 2 seconds; treat its result as an indication, not proof.</p>
-            <input class="file-input" id="voice-detector-file" type="file" accept=".wav,.mp3,audio/wav,audio/mpeg">
+            <p class="knowledge-copy">Choose one WAV, MP3, OGG, or MP4 file with an audio track, then run the detector. The audio is sent to the Hugging Face Voice Checker Space for analysis. It analyzes up to 2 seconds; treat its result as an indication, not proof.</p>
+            <input class="file-input" id="voice-detector-file" type="file" accept=".wav,.mp3,.ogg,.mp4,audio/wav,audio/mpeg,audio/ogg,video/mp4">
             <div class="voice-check-controls">
               <button class="knowledge-import" id="voice-detector-choose" type="button">＋ Choose audio</button>
               <span class="voice-check-selected" id="voice-detector-selected">No audio selected · up to 2.8 MB</span>
@@ -512,10 +512,15 @@
 
     const MAX_FILE_BYTES = 2_800_000;
     const MAX_FILES = 4;
+    const VOICE_CHECK_EXTENSIONS = new Set(['.wav', '.mp3', '.mp4', '.ogg']);
+    function isVoiceCheckFile(file) {
+      return VOICE_CHECK_EXTENSIONS.has(file.name.slice(file.name.lastIndexOf('.')).toLowerCase());
+    }
+
     const mimeByExtension = {
       '.pdf':'application/pdf', '.png':'image/png', '.jpg':'image/jpeg', '.jpeg':'image/jpeg',
       '.webp':'image/webp', '.heic':'image/heic', '.heif':'image/heif',
-      '.wav':'audio/wav', '.mp3':'audio/mp3', '.aiff':'audio/aiff', '.aif':'audio/aiff',
+      '.wav':'audio/wav', '.mp3':'audio/mp3', '.mp4':'video/mp4', '.aiff':'audio/aiff', '.aif':'audio/aiff',
       '.aac':'audio/aac', '.ogg':'audio/ogg', '.flac':'audio/flac',
       '.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       '.pptx':'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -657,8 +662,8 @@
     function renderSelectedFiles() {
       attachmentList.replaceChildren();
       attachmentList.hidden = selectedFiles.length === 0;
-      const audioFiles = selectedFiles.filter((file) => mimeByExtension[file.name.slice(file.name.lastIndexOf('.')).toLowerCase()]?.startsWith('audio/'));
-      const supportedAudioFiles = audioFiles.filter((file) => ['.wav', '.mp3'].includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()));
+      const audioFiles = selectedFiles.filter(isVoiceCheckFile);
+      const supportedAudioFiles = audioFiles.filter(isVoiceCheckFile);
       voiceCheckButton.hidden = audioFiles.length === 0;
       voiceCheckButton.dataset.available = audioFiles.length === 1 && supportedAudioFiles.length === 1 ? 'true' : 'false';
       voiceCheckButton.disabled = voiceCheckButton.dataset.available !== 'true';
@@ -666,7 +671,7 @@
       voiceCheckNote.textContent = audioFiles.length > 1
         ? 'Choose one audio file at a time for Voice Checker.'
         : supportedAudioFiles.length !== 1
-          ? 'Voice Checker accepts WAV and MP3 only. Attach a WAV or MP3 file to run this check.'
+          ? 'Voice Detector accepts WAV, MP3, OGG, and MP4 with an audio track. Attach one supported file to run this check.'
           : 'Clicking Check audio sends this audio file and its filename to the Hugging Face Space. It analyzes up to 2 seconds; the result is an indication, not proof.';
       for (const file of selectedFiles) {
         const chip = document.createElement('span');
@@ -703,7 +708,7 @@
       for (const file of incoming) {
         const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
         if (!mimeByExtension[extension]) {
-          errorEl.textContent = 'Supported files: PDF, images, DOCX, PPTX, XLSX, WAV, MP3, AIFF, AAC, OGG, or FLAC.';
+          errorEl.textContent = 'Supported files: PDF, images, DOCX, PPTX, XLSX, WAV, MP3, MP4, AIFF, AAC, OGG, or FLAC.';
           errorEl.style.display = 'block';
           continue;
         }
@@ -732,8 +737,8 @@
     }
 
     voiceCheckButton.addEventListener('click', async () => {
-      const audioFiles = selectedFiles.filter((file) => mimeByExtension[file.name.slice(file.name.lastIndexOf('.')).toLowerCase()]?.startsWith('audio/'));
-      const supportedAudioFiles = audioFiles.filter((file) => ['.wav', '.mp3'].includes(file.name.slice(file.name.lastIndexOf('.')).toLowerCase()));
+      const audioFiles = selectedFiles.filter(isVoiceCheckFile);
+      const supportedAudioFiles = audioFiles.filter(isVoiceCheckFile);
       if (audioFiles.length !== 1 || supportedAudioFiles.length !== 1 || send.disabled) return;
       const file = supportedAudioFiles[0];
       const requestText = 'Check whether this audio may be AI-generated.';
@@ -789,10 +794,10 @@
       voiceDetectorResultWarning.hidden = true;
       if (!file) return;
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-      if (!['.wav', '.mp3'].includes(extension)) {
+      if (!VOICE_CHECK_EXTENSIONS.has(extension)) {
         voiceDetectorFile = null;
-        voiceDetectorSelected.textContent = 'Choose a WAV or MP3 file.';
-        voiceDetectorStatus.textContent = 'This detector accepts WAV and MP3 only.';
+        voiceDetectorSelected.textContent = 'Choose a WAV, MP3, OGG, or MP4 file with an audio track.';
+        voiceDetectorStatus.textContent = 'This detector accepts WAV, MP3, OGG, and MP4 files with an audio track.';
         voiceDetectorRun.disabled = true;
         return;
       }
