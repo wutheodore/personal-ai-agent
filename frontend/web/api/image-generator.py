@@ -103,7 +103,7 @@ class handler(BaseHTTPRequestHandler):
             image_url = _image_url(result)
             if not image_url:
                 return self._send(502, {"error": "The image service did not return a displayable image. Please try again."})
-            return self._send(200, {"imageUrl": image_url, "model": model, "width": width, "height": height, "seed": seed})
+            return self._send(200, {"imageUrl": image_url})
         except urllib.error.HTTPError as error:
             print(f"Image Generator request failed: HTTP {error.code}")
             if error.code in (401, 403):
