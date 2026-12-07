@@ -9,7 +9,7 @@
       "maxDuration": 45
     },
     "api/image-generator.py": {
-      "maxDuration": 60
+      "maxDuration": 300
     }
   }
 }
