@@ -37,5 +37,5 @@ jobs:
           GITHUB_RUN_NUMBER: ${{ github.run_number }}
         shell: pwsh
         run: |
-          $tag = "briseis-desktop-v$env:GITHUB_RUN_NUMBER"
+          $tag = "briseis-desktop-v$env:GITHUB_RUN_NUMBER-$env:GITHUB_RUN_ATTEMPT"
           gh release create $tag "dist/Briseis-Setup.exe" --repo $env:GITHUB_REPOSITORY --title "Briseis for Windows" --notes "Windows installer for Briseis.lol." --latest
