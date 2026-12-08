@@ -1023,9 +1023,9 @@
     (() => {
       const downloadButton = document.getElementById('install-app');
       if (!downloadButton) return;
-      downloadButton.textContent = 'Download for Windows';
-      downloadButton.setAttribute('aria-label', 'Download Briseis for Windows');
-      downloadButton.title = 'Download the Briseis Windows installer';
+      downloadButton.textContent = 'Install Apps';
+      downloadButton.setAttribute('aria-label', 'Install Briseis for Windows');
+      downloadButton.title = 'Download and install Briseis for Windows';
       downloadButton.addEventListener('click', () => {
         window.location.href = 'https://github.com/wutheodore/personal-ai-agent/releases/latest/download/Briseis-Setup.exe';
       });
