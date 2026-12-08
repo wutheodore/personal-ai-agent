@@ -1029,6 +1029,9 @@
       downloadButton.addEventListener('click', () => {
         window.location.href = 'https://github.com/wutheodore/personal-ai-agent/releases/latest/download/Briseis-Setup.exe';
       });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js', {scope:'/'}).catch(() => {}), {once:true});
+      }
     })();
   </script>
 
