@@ -18,7 +18,7 @@ function createWindow() {
   });
 
   window.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(APP_URL)) {
+    if (new URL(url).origin === new URL(APP_URL).origin) {
       return { action: "allow" };
     }
     if (url.startsWith("https://")) {
