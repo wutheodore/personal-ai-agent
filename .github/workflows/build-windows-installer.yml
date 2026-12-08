@@ -1,0 +1,41 @@
+name: Build Briseis Windows installer
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "desktop/**"
+      - ".github/workflows/build-windows-installer.yml"
+      - "frontend/web/index.html"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Check out Briseis
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install desktop packaging tools
+        run: npm install --no-save electron electron-builder
+      - name: Build Windows installer
+        run: npx electron-builder --win nsis
+      - name: Publish installer download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
+        shell: pwsh
+        run: |
+          $tag = "briseis-desktop-v$env:GITHUB_RUN_NUMBER"
+          gh release create $tag "dist/Briseis-Setup.exe" --repo $env:GITHUB_REPOSITORY --title "Briseis for Windows" --notes "Windows installer for Briseis.lol." --latest
