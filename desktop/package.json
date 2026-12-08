@@ -26,14 +26,18 @@
             "x64"
           ]
         }
-      ]
+      ],
+      "icon": "build/briseis.ico"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Briseis"
+      "shortcutName": "Briseis",
+      "installerIcon": "build/briseis.ico",
+      "uninstallerIcon": "build/briseis.ico",
+      "installerHeaderIcon": "build/briseis.ico"
     }
   }
 }

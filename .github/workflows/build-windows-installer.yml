@@ -28,6 +28,8 @@ jobs:
           node-version: 22
       - name: Install desktop packaging tools
         run: npm install --no-save electron electron-builder
+      - name: Create Briseis app icon
+        run: node create-icon.cjs
       - name: Build Windows installer
         run: npx electron-builder --win nsis
       - name: Publish installer download
