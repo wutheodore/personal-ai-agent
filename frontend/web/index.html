@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#10110d">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/briseis-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Briseis">
   <link rel="icon" type="image/svg+xml" href="/briseis-logo.svg?v=2">
   <meta name="description" content="Briseis — a personal AI assistant.">
   <title>Briseis — AI Assistant</title>
@@ -208,6 +212,9 @@
       .file-help { flex: 1; }
       .actions { margin-left: auto; }
     }
+    .install-app-button { min-height: 40px; padding: 0 13px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); font-size: 12px; font-weight: 600; white-space: nowrap; }
+    .install-app-button:hover { border-color: var(--accent); }
+    .install-app-button[hidden] { display: none; }
   </style>
 </head>
 <body>
@@ -234,6 +241,7 @@
         
         <div class="top-actions">
           <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Ready</span></div>
+          <button class="install-app-button" id="install-app" type="button">Install app</button>
           <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><span id="theme-icon" aria-hidden="true">☼</span></button>
         </div>
       </header>
@@ -1010,5 +1018,38 @@
       });
     });
   </script>
+
+  <script>
+    (() => {
+      const installButton = document.getElementById('install-app');
+      if (!installButton) return;
+      let installPrompt = null;
+      const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (isStandalone()) installButton.hidden = true;
+      window.addEventListener('beforeinstallprompt', (event) => {
+        event.preventDefault();
+        installPrompt = event;
+        installButton.hidden = false;
+      });
+      window.addEventListener('appinstalled', () => {
+        installPrompt = null;
+        installButton.hidden = true;
+      });
+      installButton.addEventListener('click', async () => {
+        if (!installPrompt) {
+          window.alert('To install Briseis, open your browser menu and choose “Install app” or “Add to Home Screen”. On iPhone or iPad, tap Share, then Add to Home Screen.');
+          return;
+        }
+        installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        if (choice?.outcome === 'accepted') installButton.hidden = true;
+        installPrompt = null;
+      });
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js', {scope:'/'}).catch(() => {}), {once:true});
+      }
+    })();
+  </script>
+
 </body>
 </html>
