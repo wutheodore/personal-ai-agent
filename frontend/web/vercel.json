@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "regions": ["sin1"],
+  "regions": [
+    "sin1"
+  ],
   "functions": {
     "api/chat.py": {
       "maxDuration": 45
@@ -9,6 +11,9 @@
       "maxDuration": 45
     },
     "api/image-generator.py": {
+      "maxDuration": 300
+    },
+    "api/image-check.py": {
       "maxDuration": 300
     }
   }

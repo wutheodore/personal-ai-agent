@@ -230,6 +230,7 @@
       <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
       <button class="nav-item" id="knowledge-open" type="button"><span class="nav-icon" aria-hidden="true">▤</span>Knowledge base</button>
       <button class="nav-item" id="voice-detector-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">≋</span>Voice Detector</button>
+      <button class="nav-item" id="image-detector-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">▧</span>Image Detector</button>
       <button class="nav-item" id="image-generator-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">✧</span>Image Generator</button>
       <div class="sidebar-bottom">
         <div class="section-label">MODEL</div>
@@ -297,6 +298,20 @@
             </div>
           </div>
         </dialog>
+        <dialog class="knowledge-dialog" id="image-detector-dialog" aria-labelledby="image-detector-title">
+          <div class="knowledge-inner">
+            <div class="knowledge-header"><h2 id="image-detector-title">Image Detector</h2><button class="knowledge-close" id="image-detector-close" type="button" aria-label="Close">×</button></div>
+            <p class="knowledge-copy">Choose one PNG, JPG, or WEBP image to check whether it may be AI-generated. The image is sent to the NobinAI ImageChecker Space for analysis. Treat its result as an indication, not proof.</p>
+            <input class="file-input" id="image-detector-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+            <div class="voice-check-controls">
+              <button class="knowledge-import" id="image-detector-choose" type="button">＋ Choose image</button>
+              <span class="voice-check-selected" id="image-detector-selected">No image selected · PNG/JPG/WEBP up to 2.8 MB</span>
+              <button class="knowledge-import" id="image-detector-run" type="button" disabled>Check image</button>
+            </div>
+            <div class="knowledge-status" id="image-detector-status" aria-live="polite"></div>
+            <pre class="voice-check-result" id="image-detector-result" aria-live="polite" hidden></pre>
+          </div>
+        </dialog>
         <dialog class="knowledge-dialog" id="image-generator-dialog" aria-labelledby="image-generator-title">
           <div class="knowledge-inner">
             <div class="knowledge-header"><h2 id="image-generator-title">Image Generator</h2><button class="knowledge-close" id="image-generator-close" type="button" aria-label="Close">×</button></div>
@@ -316,7 +331,7 @@
             </div>
           </div>
         </dialog>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Voice Checker Hugging Face Space for analysis. OGG and MP4 files are converted to the first two seconds of WAV in your browser before sending. It analyzes up to 2 seconds, and its confidence is not calibrated. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Voice Checker Hugging Face Space for analysis. OGG and MP4 files are converted to the first two seconds of WAV in your browser before sending. It analyzes up to 2 seconds, and its confidence is not calibrated. Image Detector sends the selected image to the NobinAI Hugging Face Space for analysis. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -352,6 +367,13 @@
     const voiceDetectorResultWarning = document.getElementById('voice-detector-result-warning');
     const voiceDetectorResultWarningText = document.getElementById('voice-detector-result-warning-text');
     let voiceDetectorFile = null;
+    const imageDetectorDialog = document.getElementById('image-detector-dialog');
+    const imageDetectorInput = document.getElementById('image-detector-file');
+    const imageDetectorSelected = document.getElementById('image-detector-selected');
+    const imageDetectorRun = document.getElementById('image-detector-run');
+    const imageDetectorStatus = document.getElementById('image-detector-status');
+    const imageDetectorResult = document.getElementById('image-detector-result');
+    let imageDetectorFile = null;
     const imageGeneratorDialog = document.getElementById('image-generator-dialog');
     const imageGeneratorPrompt = document.getElementById('image-generator-prompt');
     const imageGeneratorRun = document.getElementById('image-generator-run');
@@ -901,6 +923,93 @@
         voiceDetectorStatus.textContent = error instanceof Error ? error.message : 'Voice Detector could not analyze this audio.';
       } finally {
         voiceDetectorRun.disabled = !voiceDetectorFile;
+      }
+    });
+
+    document.getElementById('image-detector-open').addEventListener('click', () => {
+      imageDetectorInput.value = '';
+      imageDetectorFile = null;
+      imageDetectorSelected.textContent = 'No image selected · PNG/JPG/WEBP up to 2.8 MB';
+      imageDetectorStatus.textContent = '';
+      imageDetectorResult.textContent = '';
+      imageDetectorResult.hidden = true;
+      imageDetectorRun.disabled = true;
+      imageDetectorDialog.showModal();
+    });
+    document.getElementById('image-detector-close').addEventListener('click', () => imageDetectorDialog.close());
+    document.getElementById('image-detector-choose').addEventListener('click', () => imageDetectorInput.click());
+    imageDetectorInput.addEventListener('change', () => {
+      const file = imageDetectorInput.files?.[0] || null;
+      imageDetectorInput.value = '';
+      imageDetectorResult.textContent = '';
+      imageDetectorResult.hidden = true;
+      if (!file) return;
+      const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
+      const types = {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'};
+      if (!types[extension] || (file.type && file.type !== types[extension])) {
+        imageDetectorFile = null;
+        imageDetectorSelected.textContent = 'Choose a PNG, JPG, or WEBP image.';
+        imageDetectorStatus.textContent = 'This detector accepts PNG, JPG, and WEBP images.';
+        imageDetectorRun.disabled = true;
+        return;
+      }
+      if (file.size < 1 || file.size > 2_800_000) {
+        imageDetectorFile = null;
+        imageDetectorSelected.textContent = file.name;
+        imageDetectorStatus.textContent = file.size < 1 ? 'The selected file is empty.' : 'Keep the image below 2.8 MB.';
+        imageDetectorRun.disabled = true;
+        return;
+      }
+      imageDetectorFile = file;
+      imageDetectorSelected.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
+      imageDetectorStatus.textContent = '';
+      imageDetectorRun.disabled = false;
+    });
+    imageDetectorRun.addEventListener('click', async () => {
+      if (!imageDetectorFile || imageDetectorRun.disabled) return;
+      const file = imageDetectorFile;
+      imageDetectorRun.disabled = true;
+      imageDetectorStatus.textContent = 'Checking image…';
+      imageDetectorStatus.setAttribute('role', 'status');
+      imageDetectorResult.textContent = '';
+      imageDetectorResult.hidden = true;
+      try {
+        const dataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('The selected image could not be read.'));
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.readAsDataURL(file);
+        });
+        const response = await fetch('/api/image-check', {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({name:file.name,mimeType:file.type || ({'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp'}[file.name.slice(file.name.lastIndexOf('.')).toLowerCase()]),data:dataUrl.split(',')[1] || ''})
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'Image Detector could not analyze this image.');
+        const lines = [];
+        if (typeof data.analysis === 'string' && data.analysis.trim()) lines.push(data.analysis.trim());
+        const classification = data.classification;
+        if (classification && typeof classification === 'object') {
+          if (classification.label !== null && classification.label !== undefined) lines.push('Label: ' + classification.label);
+          if (Array.isArray(classification.confidences) && classification.confidences.length) {
+            const scores = classification.confidences
+              .filter(item => item && item.label !== null && Number.isFinite(Number(item.confidence)))
+              .sort((a, b) => Number(b.confidence) - Number(a.confidence))
+              .map(item => String(item.label) + ': ' + (Number(item.confidence) * 100).toFixed(1) + '%');
+            if (scores.length) lines.push('Confidence: ' + scores.join(' · '));
+          }
+        }
+        if (typeof data.details === 'string' && data.details.trim()) lines.push(data.details.trim());
+        if (!lines.length) throw new Error('Image Detector returned an empty result.');
+        imageDetectorResult.textContent = lines.join('\n\n');
+        imageDetectorResult.hidden = false;
+        imageDetectorStatus.textContent = 'Analysis complete.';
+      } catch (error) {
+        imageDetectorStatus.textContent = error instanceof Error ? error.message : 'Image Detector could not analyze this image.';
+        imageDetectorStatus.setAttribute('role', 'alert');
+      } finally {
+        imageDetectorRun.disabled = !imageDetectorFile;
       }
     });
 
