@@ -1,0 +1,39 @@
+{
+  "name": "briseis-desktop",
+  "version": "1.0.0",
+  "description": "Briseis desktop app for Windows",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "dist": "electron-builder --win nsis"
+  },
+  "build": {
+    "appId": "lol.briseis.desktop",
+    "productName": "Briseis",
+    "artifactName": "Briseis-Setup.exe",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Briseis"
+    }
+  }
+}
