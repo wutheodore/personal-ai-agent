@@ -1021,29 +1021,13 @@
 
   <script>
     (() => {
-      const installButton = document.getElementById('install-app');
-      if (!installButton) return;
-      let installPrompt = null;
-      const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-      if (isStandalone()) installButton.hidden = true;
-      window.addEventListener('beforeinstallprompt', (event) => {
-        event.preventDefault();
-        installPrompt = event;
-        installButton.hidden = false;
-      });
-      window.addEventListener('appinstalled', () => {
-        installPrompt = null;
-        installButton.hidden = true;
-      });
-      installButton.addEventListener('click', async () => {
-        if (!installPrompt) {
-          window.alert('To install Briseis, open your browser menu and choose “Install app” or “Add to Home Screen”. On iPhone or iPad, tap Share, then Add to Home Screen.');
-          return;
-        }
-        installPrompt.prompt();
-        const choice = await installPrompt.userChoice;
-        if (choice?.outcome === 'accepted') installButton.hidden = true;
-        installPrompt = null;
+      const downloadButton = document.getElementById('install-app');
+      if (!downloadButton) return;
+      downloadButton.textContent = 'Download for Windows';
+      downloadButton.setAttribute('aria-label', 'Download Briseis for Windows');
+      downloadButton.title = 'Download the Briseis Windows installer';
+      downloadButton.addEventListener('click', () => {
+        window.location.href = 'https://github.com/wutheodore/personal-ai-agent/releases/latest/download/Briseis-Setup.exe';
       });
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => navigator.serviceWorker.register('/service-worker.js', {scope:'/'}).catch(() => {}), {once:true});
