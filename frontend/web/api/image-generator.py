@@ -7,7 +7,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://arpthef-ai-generate-image.hf.space"
-SPACE_CALL_URL = SPACE_ORIGIN + "/gradio_api/call/generate"
+SPACE_RUN_URL = SPACE_ORIGIN + "/run/generate"
 MAX_BODY_BYTES = 16_000
 MAX_SPACE_RESPONSE_BYTES = 2_000_000
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
@@ -36,10 +36,13 @@ def _image_url(payload):
         candidates = [candidates]
 
     for candidate in candidates:
-        if isinstance(candidate, str) and candidate.startswith("https://"):
-            parsed = urllib.parse.urlparse(candidate)
-            if parsed.hostname == urllib.parse.urlparse(SPACE_ORIGIN).hostname:
+        if isinstance(candidate, str):
+            if re.fullmatch(r"data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]*={0,2}", candidate, re.IGNORECASE):
                 return candidate
+            if candidate.startswith("https://"):
+                parsed = urllib.parse.urlparse(candidate)
+                if parsed.hostname == urllib.parse.urlparse(SPACE_ORIGIN).hostname:
+                    return candidate
             continue
         if not isinstance(candidate, dict):
             continue
@@ -84,31 +87,27 @@ def _completed_result(raw):
 
 
 def _generate_image(prompt):
-    request_body = json.dumps({"data": [prompt.strip()]}).encode("utf-8")
+    request_body = json.dumps({
+        "prompt": prompt.strip(),
+        "negative_prompt": "",
+        "model": "auto",
+        "resolution": "auto",
+        "aspect_ratio": "16:9",
+        "scheduler": "auto",
+        "steps": 0,
+        "seed": -1,
+    }).encode("utf-8")
     request = urllib.request.Request(
-        SPACE_CALL_URL,
+        SPACE_RUN_URL,
         data=request_body,
         headers={"Content-Type": "application/json", "Accept": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=20) as response:
-        raw = response.read(64_001)
-    if len(raw) > 64_000:
-        raise ValueError("The image service returned an invalid request identifier.")
-    submission = json.loads(raw.decode("utf-8"))
-    event_id = submission.get("event_id") if isinstance(submission, dict) else None
-    if not isinstance(event_id, str) or not event_id:
-        raise ValueError("The image service did not accept the request.")
-
-    result_url = SPACE_CALL_URL + "/" + urllib.parse.quote(event_id, safe="")
-    result_request = urllib.request.Request(
-        result_url,
-        headers={"Accept": "text/event-stream"},
-        method="GET",
-    )
-    with urllib.request.urlopen(result_request, timeout=40) as response:
+    with urllib.request.urlopen(request, timeout=280) as response:
         raw = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
-    return _completed_result(raw)
+    if len(raw) > MAX_SPACE_RESPONSE_BYTES:
+        raise ValueError("The image service returned an unexpectedly large response.")
+    return json.loads(raw.decode("utf-8"))
 
 
 class handler(BaseHTTPRequestHandler):
