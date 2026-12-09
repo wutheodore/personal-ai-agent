@@ -8,9 +8,9 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler
 
-MAX_BODY_BYTES = 4_100_000
-MAX_AUDIO_BYTES = 2_800_000
-SPACE_URL = "https://nobinai-voice-hecker.hf.space/predict"
+MAX_BODY_BYTES = 4_450_000
+MAX_AUDIO_BYTES = 3_300_000
+SPACE_URL = "https://galactus616-voice-checker-v2.hf.space/predict"
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
 AUDIO_TYPES = {
     ".wav": "audio/wav",
@@ -60,7 +60,7 @@ class handler(BaseHTTPRequestHandler):
         except ValueError:
             return self._send(400, {"error": "Invalid request size."})
         if length < 1 or length > MAX_BODY_BYTES:
-            return self._send(413, {"error": "The audio file is too large. Keep it below 2.8 MB."})
+            return self._send(413, {"error": "The audio file is too large. Keep WAV/MP3 below 3.3 MB."})
         try:
             body = json.loads(self.rfile.read(length).decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError):
@@ -78,13 +78,13 @@ class handler(BaseHTTPRequestHandler):
         if not expected_mime or mime_type != expected_mime:
             return self._send(400, {"error": "Voice Checker accepts WAV, MP3, OGG, and MP4 files."})
         if len(encoded) > (MAX_AUDIO_BYTES * 4 // 3 + 8):
-            return self._send(413, {"error": "The audio file is too large. Keep it below 2.8 MB."})
+            return self._send(413, {"error": "The audio file is too large. Keep WAV/MP3 below 3.3 MB."})
         try:
             audio = base64.b64decode(encoded, validate=True)
         except (ValueError, binascii.Error):
             return self._send(400, {"error": "The audio file could not be read. Please select it again."})
         if not audio or len(audio) > MAX_AUDIO_BYTES:
-            return self._send(413, {"error": "The audio file is empty or too large."})
+            return self._send(413, {"error": "The audio file is empty or too large. Keep WAV/MP3 below 3.3 MB."})
 
         boundary = "----BriseisVoiceCheck" + uuid.uuid4().hex
         filename = _safe_name(name).encode("ascii")
@@ -99,9 +99,6 @@ class handler(BaseHTTPRequestHandler):
             "Content-Type": "multipart/form-data; boundary=" + boundary,
             "Accept": "application/json",
         }
-        api_key = os.environ.get("VOICE_CHECKER_API_KEY", "").strip()
-        if api_key:
-            headers["x-api-key"] = api_key
         request = urllib.request.Request(SPACE_URL, data=multipart, headers=headers, method="POST")
 
         try:
@@ -115,13 +112,13 @@ class handler(BaseHTTPRequestHandler):
                 return self._send(502, {"error": "Voice Checker returned an empty result."})
             return self._send(200, {
                 "result": result,
-                "model": "voice-checker-josjis",
-                "note": "The model analyzes up to 2 seconds of audio. Its confidence is not calibrated; use the result as an indication, not proof.",
+                "model": "voice-checker-josjis-v2-revised",
+                "note": "The calibrated model analyzes audio up to 120 seconds (subject to the upload size limit). Use its result as an indication, not proof.",
             })
         except urllib.error.HTTPError as error:
             print(f"Voice Checker request failed: HTTP {error.code}")
             if error.code in (401, 403):
-                return self._send(502, {"error": "Voice Checker denied the request. The model owner may need to provide an access key."})
+                return self._send(502, {"error": "Voice Checker denied the request. Check whether the Space is available and permits API access."})
             if error.code == 413:
                 return self._send(413, {"error": "Voice Checker rejected the audio because it is too large."})
             if error.code == 422:
