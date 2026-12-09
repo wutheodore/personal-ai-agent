@@ -1046,12 +1046,14 @@
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Image Generator could not create an image.');
-        const imageUrl = new URL(String(data.imageUrl || ''), location.origin);
-        if (imageUrl.protocol !== 'https:' || imageUrl.hostname !== 'galactus616-image-generator.hf.space') {
+        const imageUrl = String(data.imageUrl || '');
+        const isInlineImage = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/i.test(imageUrl);
+        const hostedImage = isInlineImage ? null : new URL(imageUrl, location.origin);
+        if (!isInlineImage && (hostedImage.protocol !== 'https:' || hostedImage.hostname !== 'galactus616-image-generator.hf.space')) {
           throw new Error('Image Generator returned an invalid image link.');
         }
-        imageGeneratorImage.src = imageUrl.href;
-        imageGeneratorDownload.href = imageUrl.href;
+        imageGeneratorImage.src = imageUrl;
+        imageGeneratorDownload.href = imageUrl;
         imageGeneratorResult.hidden = false;
         imageGeneratorStatus.textContent = 'Image ready.';
       } catch (error) {
