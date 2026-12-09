@@ -1047,7 +1047,7 @@
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Image Generator could not create an image.');
         const imageUrl = new URL(String(data.imageUrl || ''), location.origin);
-        if (imageUrl.protocol !== 'https:' || imageUrl.hostname !== 'arpthef-ai-generate-image.hf.space') {
+        if (imageUrl.protocol !== 'https:' || imageUrl.hostname !== 'galactus616-image-generator.hf.space') {
           throw new Error('Image Generator returned an invalid image link.');
         }
         imageGeneratorImage.src = imageUrl.href;
