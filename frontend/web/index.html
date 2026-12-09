@@ -165,6 +165,10 @@
     .voice-check-result { min-height: 54px; margin: 12px 0 0; padding: 14px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); font: inherit; font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
     .voice-check-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .voice-check-selected { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+    .image-detector-camera { margin: 12px 0 4px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); }
+    .image-detector-camera-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .image-detector-camera video { display: block; width: 100%; max-height: 42vh; margin-top: 10px; border-radius: 10px; background: #000; object-fit: contain; }
+    .image-detector-camera video[hidden] { display: none; }
     .image-generator-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
     .image-generator-fields label { display: grid; gap: 6px; color: var(--muted); font-size: 12px; }
     .image-generator-fields .wide { grid-column: 1 / -1; }
@@ -301,8 +305,17 @@
         <dialog class="knowledge-dialog" id="image-detector-dialog" aria-labelledby="image-detector-title">
           <div class="knowledge-inner">
             <div class="knowledge-header"><h2 id="image-detector-title">Image Detector</h2><button class="knowledge-close" id="image-detector-close" type="button" aria-label="Close">×</button></div>
-            <p class="knowledge-copy">Choose one PNG, JPG, or WEBP image to check whether it may be AI-generated. Treat its result as an indication, not proof.</p>
+            <p class="knowledge-copy">Choose a PNG, JPG, or WEBP image, or take a photo with your device camera. Treat the result as an indication, not proof.</p>
             <input class="file-input" id="image-detector-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+            <div class="image-detector-camera">
+              <div class="image-detector-camera-actions">
+                <button class="knowledge-import" id="image-detector-camera-start" type="button">Use camera</button>
+                <button class="knowledge-import" id="image-detector-camera-capture" type="button" disabled>Take photo</button>
+                <button class="knowledge-import" id="image-detector-camera-stop" type="button" hidden>Stop camera</button>
+                <span class="knowledge-status" id="image-detector-camera-status" aria-live="polite"></span>
+              </div>
+              <video id="image-detector-camera-video" autoplay playsinline muted hidden></video>
+            </div>
             <div class="voice-check-controls">
               <button class="knowledge-import" id="image-detector-choose" type="button">＋ Choose image</button>
               <span class="voice-check-selected" id="image-detector-selected">No image selected · PNG/JPG/WEBP up to 2.8 MB</span>
@@ -331,7 +344,7 @@
             </div>
           </div>
         </dialog>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Galactus616 Voice Checker V2 Hugging Face Space for analysis. OGG and MP4 files are converted to WAV in your browser; the model analyzes up to 120 seconds. The model reports calibrated scores, but its result is an indication, not proof. Image Detector sends the selected image to the NobinAI Hugging Face Space for analysis. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Galactus616 Voice Checker V2 Hugging Face Space for analysis. OGG and MP4 files are converted to WAV in your browser; the model analyzes up to 120 seconds. The model reports calibrated scores, but its result is an indication, not proof. Image Detector sends the selected or camera-captured image to the Galactus616 Image Checker Hugging Face Space for analysis. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -926,21 +939,27 @@
       }
     });
 
-    document.getElementById('image-detector-open').addEventListener('click', () => {
-      imageDetectorInput.value = '';
-      imageDetectorFile = null;
-      imageDetectorSelected.textContent = 'No image selected · PNG/JPG/WEBP up to 2.8 MB';
-      imageDetectorStatus.textContent = '';
-      imageDetectorResult.textContent = '';
-      imageDetectorResult.hidden = true;
-      imageDetectorRun.disabled = true;
-      imageDetectorDialog.showModal();
-    });
-    document.getElementById('image-detector-close').addEventListener('click', () => imageDetectorDialog.close());
-    document.getElementById('image-detector-choose').addEventListener('click', () => imageDetectorInput.click());
-    imageDetectorInput.addEventListener('change', () => {
-      const file = imageDetectorInput.files?.[0] || null;
-      imageDetectorInput.value = '';
+    const imageDetectorCameraStart = document.getElementById('image-detector-camera-start');
+    const imageDetectorCameraCapture = document.getElementById('image-detector-camera-capture');
+    const imageDetectorCameraStop = document.getElementById('image-detector-camera-stop');
+    const imageDetectorCameraStatus = document.getElementById('image-detector-camera-status');
+    const imageDetectorCameraVideo = document.getElementById('image-detector-camera-video');
+    let imageDetectorStream = null;
+
+    function stopImageDetectorCamera() {
+      if (imageDetectorStream) {
+        imageDetectorStream.getTracks().forEach((track) => track.stop());
+        imageDetectorStream = null;
+      }
+      imageDetectorCameraVideo.srcObject = null;
+      imageDetectorCameraVideo.hidden = true;
+      imageDetectorCameraStart.disabled = false;
+      imageDetectorCameraCapture.disabled = true;
+      imageDetectorCameraStop.hidden = true;
+      imageDetectorCameraStatus.textContent = '';
+    }
+
+    function selectImageDetectorFile(file) {
       imageDetectorResult.textContent = '';
       imageDetectorResult.hidden = true;
       if (!file) return;
@@ -964,6 +983,80 @@
       imageDetectorSelected.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
       imageDetectorStatus.textContent = '';
       imageDetectorRun.disabled = false;
+    }
+
+    document.getElementById('image-detector-open').addEventListener('click', () => {
+      stopImageDetectorCamera();
+      imageDetectorInput.value = '';
+      imageDetectorFile = null;
+      imageDetectorSelected.textContent = 'No image selected · PNG/JPG/WEBP up to 2.8 MB';
+      imageDetectorStatus.textContent = '';
+      imageDetectorCameraStatus.textContent = '';
+      imageDetectorResult.textContent = '';
+      imageDetectorResult.hidden = true;
+      imageDetectorRun.disabled = true;
+      imageDetectorDialog.showModal();
+    });
+    document.getElementById('image-detector-close').addEventListener('click', () => imageDetectorDialog.close());
+    imageDetectorDialog.addEventListener('close', stopImageDetectorCamera);
+    document.getElementById('image-detector-choose').addEventListener('click', () => imageDetectorInput.click());
+    imageDetectorInput.addEventListener('change', () => {
+      const file = imageDetectorInput.files?.[0] || null;
+      imageDetectorInput.value = '';
+      stopImageDetectorCamera();
+      selectImageDetectorFile(file);
+    });
+
+    imageDetectorCameraStart.addEventListener('click', async () => {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        imageDetectorCameraStatus.textContent = 'Camera access is unavailable in this browser. Choose an image file instead.';
+        return;
+      }
+      imageDetectorCameraStart.disabled = true;
+      imageDetectorCameraStatus.textContent = 'Requesting camera permission…';
+      try {
+        imageDetectorStream = await navigator.mediaDevices.getUserMedia({
+          video: {facingMode: {ideal: 'environment'}},
+          audio: false
+        });
+        imageDetectorCameraVideo.srcObject = imageDetectorStream;
+        imageDetectorCameraVideo.hidden = false;
+        await imageDetectorCameraVideo.play();
+        imageDetectorCameraCapture.disabled = false;
+        imageDetectorCameraStop.hidden = false;
+        imageDetectorCameraStatus.textContent = 'Camera ready. Take a photo when ready.';
+      } catch (error) {
+        stopImageDetectorCamera();
+        const errorName = error instanceof Error ? error.name : '';
+        imageDetectorCameraStatus.textContent = errorName === 'NotAllowedError'
+          ? 'Camera permission was denied. Allow camera access in your browser settings or choose an image file.'
+          : errorName === 'NotFoundError'
+            ? 'No camera was found on this device. Choose an image file instead.'
+            : 'Could not start the camera. Check browser permissions or choose an image file.';
+      }
+    });
+    imageDetectorCameraStop.addEventListener('click', stopImageDetectorCamera);
+    imageDetectorCameraCapture.addEventListener('click', () => {
+      const video = imageDetectorCameraVideo;
+      if (!video.videoWidth || !video.videoHeight) {
+        imageDetectorCameraStatus.textContent = 'The camera is not ready yet. Please wait and try again.';
+        return;
+      }
+      const scale = Math.min(1, 1600 / Math.max(video.videoWidth, video.videoHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(video.videoWidth * scale));
+      canvas.height = Math.max(1, Math.round(video.videoHeight * scale));
+      canvas.getContext('2d')?.drawImage(video, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          imageDetectorCameraStatus.textContent = 'Could not capture the photo. Please try again.';
+          return;
+        }
+        const photo = new File([blob], 'briseis-camera-photo.jpg', {type:'image/jpeg'});
+        stopImageDetectorCamera();
+        selectImageDetectorFile(photo);
+        if (imageDetectorFile) imageDetectorStatus.textContent = 'Photo captured. Press Check image to analyze it.';
+      }, 'image/jpeg', 0.88);
     });
     imageDetectorRun.addEventListener('click', async () => {
       if (!imageDetectorFile || imageDetectorRun.disabled) return;
