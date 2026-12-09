@@ -1,3 +1,6 @@
+import datetime
+import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -86,6 +89,95 @@ def _completed_result(raw):
     raise ValueError("The image service returned no completed result.")
 
 
+
+def _quota_setting(name, default, maximum):
+    try:
+        value = int(os.environ.get(name, str(default)))
+    except (TypeError, ValueError):
+        value = default
+    return max(1, min(value, maximum))
+
+
+def _client_ip(handler):
+    # Vercel appends the connecting client address to X-Forwarded-For.
+    forwarded = [part.strip() for part in handler.headers.get("X-Forwarded-For", "").split(",")]
+    for candidate in reversed(forwarded):
+        try:
+            return str(ipaddress.ip_address(candidate))
+        except ValueError:
+            continue
+    return None
+
+
+_RATE_LIMIT_SCRIPT = """
+local minute_count = tonumber(redis.call('GET', KEYS[1]) or '0')
+local user_day_count = tonumber(redis.call('GET', KEYS[2]) or '0')
+local global_day_count = tonumber(redis.call('GET', KEYS[3]) or '0')
+if minute_count >= tonumber(ARGV[1]) then return {0, 1} end
+if user_day_count >= tonumber(ARGV[2]) then return {0, 2} end
+if global_day_count >= tonumber(ARGV[3]) then return {0, 3} end
+minute_count = redis.call('INCR', KEYS[1])
+user_day_count = redis.call('INCR', KEYS[2])
+global_day_count = redis.call('INCR', KEYS[3])
+if minute_count == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[4])) end
+if user_day_count == 1 then redis.call('EXPIRE', KEYS[2], tonumber(ARGV[5])) end
+if global_day_count == 1 then redis.call('EXPIRE', KEYS[3], tonumber(ARGV[5])) end
+return {1, 0}
+"""
+
+
+def _check_generation_quota(client_ip):
+    redis_url = (
+        os.environ.get("UPSTASH_REDIS_REST_URL")
+        or os.environ.get("KV_REST_API_URL")
+        or ""
+    ).strip().rstrip("/")
+    redis_token = (
+        os.environ.get("UPSTASH_REDIS_REST_TOKEN")
+        or os.environ.get("KV_REST_API_TOKEN")
+        or ""
+    ).strip()
+    if not redis_url or not redis_token:
+        raise RuntimeError("Shared rate-limit storage is not configured.")
+
+    ip_digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()[:32]
+    now = datetime.datetime.now(datetime.timezone.utc)
+    day = now.strftime("%Y%m%d")
+    minute = now.strftime("%Y%m%d%H%M")
+    keys = [
+        "{imagegen}:minute:" + ip_digest + ":" + minute,
+        "{imagegen}:userday:" + ip_digest + ":" + day,
+        "{imagegen}:globalday:" + day,
+    ]
+    command = [
+        "EVAL",
+        _RATE_LIMIT_SCRIPT,
+        "3",
+        *keys,
+        str(_quota_setting("IMAGEGEN_MAX_PER_IP_PER_MINUTE", 1, 20)),
+        str(_quota_setting("IMAGEGEN_MAX_PER_IP_PER_DAY", 5, 100)),
+        str(_quota_setting("IMAGEGEN_MAX_GLOBAL_PER_DAY", 20, 10000)),
+        "120",
+        "172800",
+    ]
+    request = urllib.request.Request(
+        redis_url,
+        data=json.dumps(command).encode("utf-8"),
+        headers={
+            "Authorization": "Bearer " + redis_token,
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=5) as response:
+        payload = json.loads(response.read(16_384).decode("utf-8"))
+    result = payload.get("result") if isinstance(payload, dict) else None
+    if not isinstance(result, list) or len(result) != 2:
+        raise RuntimeError("Shared rate-limit storage returned an invalid result.")
+    return bool(result[0]), int(result[1])
+
+
+
 def _generate_image(prompt):
     request_body = json.dumps({
         "prompt": prompt.strip(),
@@ -149,6 +241,24 @@ class handler(BaseHTTPRequestHandler):
         prompt = body.get("prompt")
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 2000:
             return self._send(400, {"error": "Enter a prompt of up to 2,000 characters."})
+
+        hf_token = os.environ.get("HF_TOKEN", "").strip()
+        if not hf_token:
+            return self._send(503, {"error": "The Image Generator is not configured yet. Ask the Briseis administrator to finish its server setup."})
+        client_ip = _client_ip(self)
+        if not client_ip:
+            return self._send(503, {"error": "Briseis could not verify the request source. Please try again later."})
+        try:
+            allowed, reason = _check_generation_quota(client_ip)
+        except (urllib.error.URLError, TimeoutError, OSError, RuntimeError, ValueError, json.JSONDecodeError):
+            print("Image Generator shared rate limiter is unavailable.")
+            return self._send(503, {"error": "Image generation is temporarily paused because shared quota protection is unavailable. Please try again later."})
+        if not allowed:
+            if reason == 1:
+                return self._send(429, {"error": "Please wait one minute before generating another image."})
+            if reason == 2:
+                return self._send(429, {"error": "You have reached today's image generation limit. Please try again tomorrow."})
+            return self._send(429, {"error": "Briseis has reached today's shared image generation limit. Please try again tomorrow."})
 
         try:
             result = _generate_image(prompt)
