@@ -287,7 +287,7 @@
             <input class="file-input" id="voice-detector-file" type="file" accept=".wav,.mp3,.ogg,.mp4,audio/wav,audio/mpeg,audio/ogg,video/mp4">
             <div class="voice-check-controls">
               <button class="knowledge-import" id="voice-detector-choose" type="button">＋ Choose audio</button>
-              <span class="voice-check-selected" id="voice-detector-selected">No audio selected · WAV/MP3 up to 2.8 MB; OGG/MP4 up to 25 MB</span>
+              <span class="voice-check-selected" id="voice-detector-selected">No audio selected · WAV/MP3 up to 3.3 MB; OGG/MP4 up to 25 MB</span>
               <button class="knowledge-import" id="voice-detector-run" type="button" disabled>Check audio</button>
             </div>
             <div class="knowledge-status" id="voice-detector-status" aria-live="polite"></div>
@@ -331,7 +331,7 @@
             </div>
           </div>
         </dialog>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Voice Checker Hugging Face Space for analysis. OGG and MP4 files are converted to the first two seconds of WAV in your browser before sending. It analyzes up to 2 seconds, and its confidence is not calibrated. Image Detector sends the selected image to the NobinAI Hugging Face Space for analysis. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
+        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Galactus616 Voice Checker V2 Hugging Face Space for analysis. OGG and MP4 files are converted to WAV in your browser; the model analyzes up to 120 seconds. The model reports calibrated scores, but its result is an indication, not proof. Image Detector sends the selected image to the NobinAI Hugging Face Space for analysis. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -777,7 +777,7 @@
         audioContext = new AudioContext();
         const decoded = await audioContext.decodeAudioData(await file.arrayBuffer());
         if (!decoded.numberOfChannels || !decoded.duration) throw new Error('No audio track was found in this file.');
-        const seconds = Math.min(decoded.duration, 2);
+        const seconds = Math.min(decoded.duration, 100);
         const sampleRate = 16000;
         const frameCount = Math.max(1, Math.ceil(seconds * sampleRate));
         const offline = new OfflineAudioContext(1, frameCount, sampleRate);
@@ -857,7 +857,7 @@
     document.getElementById('voice-detector-open').addEventListener('click', () => {
       voiceDetectorInput.value = '';
       voiceDetectorFile = null;
-      voiceDetectorSelected.textContent = 'No audio selected · WAV/MP3 up to 2.8 MB; OGG/MP4 up to 25 MB';
+      voiceDetectorSelected.textContent = 'No audio selected · WAV/MP3 up to 3.3 MB; OGG/MP4 up to 25 MB';
       voiceDetectorStatus.textContent = '';
       voiceDetectorResult.textContent = '';
       voiceDetectorResult.hidden = true;
@@ -884,11 +884,11 @@
         voiceDetectorRun.disabled = true;
         return;
       }
-      const sourceLimit = ['.ogg', '.mp4'].includes(extension) ? 25_000_000 : MAX_FILE_BYTES;
+      const sourceLimit = ['.ogg', '.mp4'].includes(extension) ? 25_000_000 : 3_300_000;
       if (file.size < 1 || file.size > sourceLimit) {
         voiceDetectorFile = null;
         voiceDetectorSelected.textContent = file.name;
-        voiceDetectorStatus.textContent = file.size < 1 ? 'The selected file is empty.' : 'Keep WAV/MP3 below 2.8 MB and OGG/MP4 below 25 MB.';
+        voiceDetectorStatus.textContent = file.size < 1 ? 'The selected file is empty.' : 'Keep WAV/MP3 below 3.3 MB and OGG/MP4 below 25 MB.';
         voiceDetectorRun.disabled = true;
         return;
       }
