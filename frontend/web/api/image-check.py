@@ -9,10 +9,8 @@ import urllib.request
 import uuid
 from http.server import BaseHTTPRequestHandler
 
-SPACE_ORIGIN = "https://nobinai-imgdetector.hf.space"
-UPLOAD_URL = SPACE_ORIGIN + "/gradio_api/upload"
-PREDICT_URL = SPACE_ORIGIN + "/gradio_api/call/v2/predict"
-RESULT_URL = SPACE_ORIGIN + "/gradio_api/call/predict/"
+SPACE_ORIGIN = "https://galactus616-image-checker-newest-09-12-2026.hf.space"
+PREDICT_URL = SPACE_ORIGIN + "/run/predict"
 MAX_BODY_BYTES = 4_100_000
 MAX_IMAGE_BYTES = 2_800_000
 MAX_SPACE_RESPONSE_BYTES = 2_000_000
@@ -45,97 +43,45 @@ def _safe_name(value):
     return value[:120] or "image.png"
 
 
-def _completed_result(raw):
-    if len(raw) > MAX_SPACE_RESPONSE_BYTES:
-        raise ValueError("Image Detector returned an unexpectedly large response.")
-    event_name = ""
-    data_lines = []
-    for line in raw.decode("utf-8").splitlines():
-        if line.startswith("event:"):
-            event_name = line.partition(":")[2].strip()
-        elif line.startswith("data:"):
-            data_lines.append(line.partition(":")[2].strip())
-        elif not line.strip() and event_name:
-            if event_name == "complete":
-                return json.loads("\n".join(data_lines))
-            if event_name == "error":
-                raise ValueError("NobinAI ImageChecker could not complete the request.")
-            event_name = ""
-            data_lines = []
-    if event_name == "complete" and data_lines:
-        return json.loads("\n".join(data_lines))
-    raise ValueError("Image Detector returned no completed result.")
-
-
-def _post(url, payload, headers, timeout):
-    request = urllib.request.Request(url, data=payload, headers=headers, method="POST")
-    with urllib.request.urlopen(request, timeout=timeout) as response:
-        return response.read(MAX_SPACE_RESPONSE_BYTES + 1)
-
-
 def _analyze_image(name, mime_type, image):
-    boundary = "----BriseisImageCheck" + uuid.uuid4().hex
-    safe_name = _safe_name(name).encode("ascii")
-    mime = mime_type.encode("ascii")
-    multipart = (
-        b"--" + boundary.encode("ascii") + b"\r\n"
-        + b'Content-Disposition: form-data; name="files"; filename="' + safe_name + b'"\r\n'
-        + b"Content-Type: " + mime + b"\r\n\r\n"
-        + image + b"\r\n--" + boundary.encode("ascii") + b"--\r\n"
-    )
-    uploaded_raw = _post(
-        UPLOAD_URL,
-        multipart,
-        {"Content-Type": "multipart/form-data; boundary=" + boundary, "Accept": "application/json"},
-        60,
-    )
-    if len(uploaded_raw) > MAX_SPACE_RESPONSE_BYTES:
-        raise ValueError("Image upload returned an unexpectedly large response.")
-    uploaded = json.loads(uploaded_raw.decode("utf-8"))
-    if not isinstance(uploaded, list) or not uploaded or not isinstance(uploaded[0], str):
-        raise ValueError("NobinAI ImageChecker did not return an uploaded file path.")
-    uploaded_path = uploaded[0]
-    if not uploaded_path.startswith("/"):
-        raise ValueError("NobinAI ImageChecker returned an invalid uploaded file path.")
-
+    encoded = base64.b64encode(image).decode("ascii")
     body = json.dumps({
         "image": {
-            "path": uploaded_path,
+            "path": None,
+            "url": f"data:{mime_type};base64,{encoded}",
+            "size": len(image),
+            "orig_name": name,
+            "mime_type": mime_type,
+            "is_stream": False,
             "meta": {"_type": "gradio.FileData"},
         }
     }).encode("utf-8")
-    submitted_raw = _post(
+    request = urllib.request.Request(
         PREDICT_URL,
-        body,
-        {"Content-Type": "application/json", "Accept": "application/json"},
-        60,
+        data=body,
+        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        method="POST",
     )
-    if len(submitted_raw) > 64_000:
-        raise ValueError("Image Detector returned an invalid request identifier.")
-    submitted = json.loads(submitted_raw.decode("utf-8"))
-    event_id = submitted.get("event_id") if isinstance(submitted, dict) else None
-    if not isinstance(event_id, str) or not event_id:
-        raise ValueError("NobinAI ImageChecker did not accept the image.")
-    result_request = urllib.request.Request(
-        RESULT_URL + urllib.parse.quote(event_id, safe=""),
-        headers={"Accept": "text/event-stream"},
-        method="GET",
-    )
-    with urllib.request.urlopen(result_request, timeout=210) as response:
+    with urllib.request.urlopen(request, timeout=240) as response:
         raw = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
-    return _completed_result(raw)
+    if len(raw) > MAX_SPACE_RESPONSE_BYTES:
+        raise ValueError("Image Detector returned an unexpectedly large response.")
+    return json.loads(raw.decode("utf-8"))
 
 
 def _normalize_result(result):
-    if not isinstance(result, list) or len(result) < 3:
+    if isinstance(result, dict):
+        analysis = result.get("output")
+        classification = result.get("output_1")
+        details = result.get("output_2")
+    elif isinstance(result, list) and len(result) >= 3:
+        analysis, classification, details = result[:3]
+    else:
         raise ValueError("Image Detector returned an unexpected result format.")
-    analysis = result[0] if isinstance(result[0], str) else ""
-    classification = result[1] if isinstance(result[1], dict) else {}
-    details = result[2] if isinstance(result[2], str) else ""
     return {
-        "analysis": analysis[:8_000],
-        "classification": classification,
-        "details": details[:8_000],
+        "analysis": analysis[:8_000] if isinstance(analysis, str) else "",
+        "classification": classification if isinstance(classification, dict) else {},
+        "details": details[:8_000] if isinstance(details, str) else "",
     }
 
 
