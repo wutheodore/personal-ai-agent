@@ -36,10 +36,13 @@ def _image_url(payload):
         candidates = [candidates]
 
     for candidate in candidates:
-        if isinstance(candidate, str) and candidate.startswith("https://"):
-            parsed = urllib.parse.urlparse(candidate)
-            if parsed.hostname == urllib.parse.urlparse(SPACE_ORIGIN).hostname:
+        if isinstance(candidate, str):
+            if re.fullmatch(r"data:image/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]*={0,2}", candidate, re.IGNORECASE):
                 return candidate
+            if candidate.startswith("https://"):
+                parsed = urllib.parse.urlparse(candidate)
+                if parsed.hostname == urllib.parse.urlparse(SPACE_ORIGIN).hostname:
+                    return candidate
             continue
         if not isinstance(candidate, dict):
             continue
