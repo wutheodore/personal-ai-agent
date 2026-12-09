@@ -6,7 +6,7 @@ import urllib.parse
 import urllib.request
 from http.server import BaseHTTPRequestHandler
 
-SPACE_ORIGIN = "https://arpthef-ai-generate-image.hf.space"
+SPACE_ORIGIN = "https://galactus616-image-generator.hf.space"
 SPACE_RUN_URL = SPACE_ORIGIN + "/run/generate"
 MAX_BODY_BYTES = 16_000
 MAX_SPACE_RESPONSE_BYTES = 2_000_000
