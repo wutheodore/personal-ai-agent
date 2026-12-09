@@ -97,10 +97,14 @@ def _generate_image(prompt):
         "steps": 0,
         "seed": -1,
     }).encode("utf-8")
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    hf_token = os.environ.get("HF_TOKEN", "").strip()
+    if hf_token:
+        headers["Authorization"] = "Bearer " + hf_token
     request = urllib.request.Request(
         SPACE_RUN_URL,
         data=request_body,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=280) as response:
@@ -154,8 +158,11 @@ class handler(BaseHTTPRequestHandler):
             return self._send(200, {"imageUrl": image_url})
         except urllib.error.HTTPError as error:
             print(f"Image Generator request failed: HTTP {error.code}")
+            upstream_error = error.read(4_096).decode("utf-8", errors="replace").lower()
+            if "zerogpu" in upstream_error and any(word in upstream_error for word in ("limit", "quota", "exceeded")):
+                return self._send(503, {"error": "The Hugging Face Image Generator has reached its ZeroGPU quota. Try again after it resets, or ask the Space owner to configure an HF_TOKEN in Briseis' Vercel environment."})
             if error.code in (401, 403):
-                return self._send(502, {"error": "The Image Generator Space denied the request."})
+                return self._send(502, {"error": "The Image Generator Space denied the request. Check the HF_TOKEN configured in Vercel."})
             if error.code == 429:
                 return self._send(429, {"error": "The Image Generator is busy. Wait a moment and try again."})
             return self._send(502, {"error": "The Image Generator is temporarily unavailable. Please try again."})
