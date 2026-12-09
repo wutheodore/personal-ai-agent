@@ -1,3 +1,4 @@
+import datetime
 import hashlib
 import ipaddress
 import json
@@ -97,9 +98,9 @@ def _quota_setting(name, default, maximum):
     return max(1, min(value, maximum))
 
 
-def _client_ip():
+def _client_ip(handler):
     # Vercel appends the connecting client address to X-Forwarded-For.
-    forwarded = [part.strip() for part in self.headers.get("X-Forwarded-For", "").split(",")]
+    forwarded = [part.strip() for part in handler.headers.get("X-Forwarded-For", "").split(",")]
     for candidate in reversed(forwarded):
         try:
             return str(ipaddress.ip_address(candidate))
@@ -140,7 +141,7 @@ def _check_generation_quota(client_ip):
         raise RuntimeError("Shared rate-limit storage is not configured.")
 
     ip_digest = hashlib.sha256(client_ip.encode("utf-8")).hexdigest()[:32]
-    now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+    now = datetime.datetime.now(datetime.timezone.utc)
     day = now.strftime("%Y%m%d")
     minute = now.strftime("%Y%m%d%H%M")
     keys = [
