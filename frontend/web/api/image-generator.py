@@ -61,23 +61,54 @@ def _image_url(payload):
     return None
 
 
-def _generate_image(prompt):
-    from gradio_client import Client
+class ImageServiceError(Exception):
+    def __init__(self, stage, cause):
+        super().__init__("Image service request failed.")
+        self.stage = stage
+        self.cause = cause
 
-    client = Client(
-        "Galactus616/Image_Generator",
-        token=os.environ["HF_TOKEN"].strip(),
-        download_files=False,
-        verbose=False,
-        analytics_enabled=False,
-    )
-    outputs = client.predict(
-        prompt.strip(), "", "auto", "auto", "16:9", "auto", 0, -1,
-        api_name="/generate",
-    )
-    if not isinstance(outputs, (tuple, list)) or not outputs:
-        raise ValueError("The image service returned no image.")
-    return {"output": outputs[0]}
+
+def _generate_image(prompt):
+    try:
+        from gradio_client import Client
+
+        client = Client(
+            "Galactus616/Image_Generator",
+            token=os.environ["HF_TOKEN"].strip(),
+            download_files=False,
+            verbose=False,
+            analytics_enabled=False,
+        )
+    except Exception as error:
+        raise ImageServiceError("connection", error) from error
+
+    try:
+        outputs = client.predict(
+            prompt.strip(), "", "auto", "auto", "16:9", "auto", 0, -1,
+            api_name="/generate",
+        )
+        if not isinstance(outputs, (tuple, list)) or not outputs:
+            raise ValueError("The image service returned no image.")
+        return {"output": outputs[0]}
+    except Exception as error:
+        raise ImageServiceError("generation", error) from error
+
+
+def _image_service_error_message(error):
+    cause = error.cause
+    detail = str(cause).lower()
+    if "zerogpu" in detail and any(word in detail for word in ("limit", "quota", "exceeded")):
+        return "Hugging Face ZeroGPU quota is currently unavailable. Please try again later."
+    if any(word in detail for word in ("unauthorized", "forbidden", "invalid token", "401", "403")):
+        return "Hugging Face rejected the server token. Check HF_TOKEN in Vercel."
+    if any(word in detail for word in ("timed out", "timeout")):
+        return "The Hugging Face request timed out. Please try again later."
+    if "api_name" in detail or "cannot find a function" in detail:
+        return "The Hugging Face Space does not expose the expected generate API."
+    kind = type(cause).__name__
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,60}", kind):
+        kind = "Error"
+    return f"Image Generator failed during {error.stage} ({kind}). Please try again."
 
 
 class handler(BaseHTTPRequestHandler):
@@ -125,14 +156,10 @@ class handler(BaseHTTPRequestHandler):
             if not image_url:
                 return self._send(502, {"error": "The image service did not return a displayable image. Please try again."})
             return self._send(200, {"imageUrl": image_url})
-        except Exception as error:
-            # Gradio can report errors through several transport and app exception types.
-            # Avoid logging tokens, prompts, or raw upstream responses.
-            print(f"Image Generator request failed: {type(error).__name__}")
-            detail = str(error).lower()
-            if "zerogpu" in detail and any(word in detail for word in ("limit", "quota", "exceeded")):
-                return self._send(503, {"error": "Hugging Face ZeroGPU quota is currently unavailable. Please try again later."})
-            return self._send(502, {"error": "The Image Generator could not complete the request. Please try again."})
+        except ImageServiceError as error:
+            # Log the failure category without exposing credentials or prompts.
+            print(f"Image Generator {error.stage} failed: {type(error.cause).__name__}")
+            return self._send(502, {"error": _image_service_error_message(error)})
 
     def do_GET(self):
         return self._send(405, {"error": "Use POST to generate an image."})
