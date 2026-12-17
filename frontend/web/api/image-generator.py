@@ -1,15 +1,11 @@
 import json
 import os
 import re
-import urllib.error
 import urllib.parse
-import urllib.request
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://galactus616-image-generator.hf.space"
-SPACE_RUN_URL = SPACE_ORIGIN + "/gradio_api/run/generate"
 MAX_BODY_BYTES = 16_000
-MAX_SPACE_RESPONSE_BYTES = 2_000_000
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
 
 
@@ -65,57 +61,23 @@ def _image_url(payload):
     return None
 
 
-def _completed_result(raw):
-    if len(raw) > MAX_SPACE_RESPONSE_BYTES:
-        raise ValueError("The image service returned an unexpectedly large response.")
-
-    event_name = ""
-    data_lines = []
-    for line in raw.decode("utf-8").splitlines():
-        if line.startswith("event:"):
-            event_name = line.partition(":")[2].strip()
-        elif line.startswith("data:"):
-            data_lines.append(line.partition(":")[2].strip())
-        elif not line.strip() and event_name:
-            if event_name == "complete":
-                return json.loads("\n".join(data_lines))
-            if event_name == "error":
-                raise ValueError("The image service could not complete the request.")
-            event_name = ""
-            data_lines = []
-
-    if event_name == "complete" and data_lines:
-        return json.loads("\n".join(data_lines))
-    raise ValueError("The image service returned no completed result.")
-
-
-
 def _generate_image(prompt):
-    request_body = json.dumps({
-        "prompt": prompt.strip(),
-        "negative_prompt": "",
-        "model": "auto",
-        "resolution": "auto",
-        "aspect_ratio": "16:9",
-        "scheduler": "auto",
-        "steps": 0,
-        "seed": -1,
-    }).encode("utf-8")
-    headers = {"Content-Type": "application/json", "Accept": "application/json"}
-    hf_token = os.environ.get("HF_TOKEN", "").strip()
-    if hf_token:
-        headers["Authorization"] = "Bearer " + hf_token
-    request = urllib.request.Request(
-        SPACE_RUN_URL,
-        data=request_body,
-        headers=headers,
-        method="POST",
+    from gradio_client import Client
+
+    client = Client(
+        "Galactus616/Image_Generator",
+        token=os.environ["HF_TOKEN"].strip(),
+        download_files=False,
+        verbose=False,
+        analytics_enabled=False,
     )
-    with urllib.request.urlopen(request, timeout=280) as response:
-        raw = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
-    if len(raw) > MAX_SPACE_RESPONSE_BYTES:
-        raise ValueError("The image service returned an unexpectedly large response.")
-    return json.loads(raw.decode("utf-8"))
+    outputs = client.predict(
+        prompt.strip(), "", "auto", "auto", "16:9", "auto", 0, -1,
+        api_name="/generate",
+    )
+    if not isinstance(outputs, (tuple, list)) or not outputs:
+        raise ValueError("The image service returned no image.")
+    return {"output": outputs[0]}
 
 
 class handler(BaseHTTPRequestHandler):
@@ -163,20 +125,14 @@ class handler(BaseHTTPRequestHandler):
             if not image_url:
                 return self._send(502, {"error": "The image service did not return a displayable image. Please try again."})
             return self._send(200, {"imageUrl": image_url})
-        except urllib.error.HTTPError as error:
-            print(f"Image Generator request failed: HTTP {error.code}")
-            upstream_error = error.read(4_096).decode("utf-8", errors="replace").lower()
-            if "zerogpu" in upstream_error and any(word in upstream_error for word in ("limit", "quota", "exceeded")):
-                return self._send(503, {"error": "The Hugging Face Image Generator has reached its ZeroGPU quota. Try again after it resets, or ask the Space owner to configure an HF_TOKEN in Briseis' Vercel environment."})
-            if error.code in (401, 403):
-                return self._send(502, {"error": "The Image Generator Space denied the request. Check the HF_TOKEN configured in Vercel."})
-            if error.code == 429:
-                return self._send(429, {"error": "The Image Generator is busy. Wait a moment and try again."})
-            return self._send(502, {"error": "The Image Generator is temporarily unavailable. Please try again."})
-        except (urllib.error.URLError, TimeoutError, OSError):
-            return self._send(502, {"error": "Could not reach the Image Generator. The Space may be starting; try again shortly."})
-        except (UnicodeDecodeError, json.JSONDecodeError, ValueError):
-            return self._send(502, {"error": "The Image Generator returned an unusable response. Please try again."})
+        except Exception as error:
+            # Gradio can report errors through several transport and app exception types.
+            # Avoid logging tokens, prompts, or raw upstream responses.
+            print(f"Image Generator request failed: {type(error).__name__}")
+            detail = str(error).lower()
+            if "zerogpu" in detail and any(word in detail for word in ("limit", "quota", "exceeded")):
+                return self._send(503, {"error": "Hugging Face ZeroGPU quota is currently unavailable. Please try again later."})
+            return self._send(502, {"error": "The Image Generator could not complete the request. Please try again."})
 
     def do_GET(self):
         return self._send(405, {"error": "Use POST to generate an image."})
