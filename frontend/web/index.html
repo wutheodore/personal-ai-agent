@@ -107,6 +107,27 @@
     .message { max-width: min(78%, 680px); padding: 13px 16px; border-radius: 17px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
     .message.user { align-self: flex-end; color: var(--user-ink); background: var(--user); border-bottom-right-radius: 6px; }
     .message.assistant { align-self: flex-start; color: var(--text); background: var(--assistant); border: 1px solid var(--border); border-bottom-left-radius: 6px; }
+
+    .message.assistant.markdown { white-space: normal; min-width: 0; }
+    .markdown > :first-child { margin-top: 0; }
+    .markdown > :last-child { margin-bottom: 0; }
+    .markdown p { margin: 0 0 .8em; }
+    .markdown h1, .markdown h2, .markdown h3, .markdown h4, .markdown h5, .markdown h6 { margin: 1em 0 .45em; line-height: 1.3; }
+    .markdown h1 { font-size: 1.45em; }
+    .markdown h2 { font-size: 1.25em; }
+    .markdown h3, .markdown h4, .markdown h5, .markdown h6 { font-size: 1.1em; }
+    .markdown ul, .markdown ol { padding-left: 1.6em; margin: .4em 0 .8em; }
+    .markdown li > p { margin: .15em 0; }
+    .markdown li > ul, .markdown li > ol { margin: .2em 0; }
+    .markdown blockquote { margin: .7em 0; padding-left: .9em; border-left: 3px solid var(--border); color: var(--muted); }
+    .markdown code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--panel-raised); border-radius: 4px; padding: .1em .25em; }
+    .markdown pre { max-width: 100%; overflow-x: auto; padding: 12px; margin: .7em 0; background: var(--panel-raised); border: 1px solid var(--border); border-radius: 9px; white-space: pre; }
+    .markdown pre code { padding: 0; background: transparent; font-size: .9em; }
+    .markdown a { color: var(--accent-strong); text-underline-offset: 2px; }
+    .markdown hr { border: 0; border-top: 1px solid var(--border); margin: 1em 0; }
+    .markdown-table { max-width: 100%; overflow-x: auto; margin: .7em 0; }
+    .markdown-table table { border-collapse: collapse; }
+    .markdown-table th, .markdown-table td { padding: 6px 9px; border: 1px solid var(--border); text-align: left; }
     .grounding-sources { display: flex; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--border); }
     .grounding-sources-label { flex-basis: 100%; color: var(--muted); font-size: 11px; }
     .grounding-sources a { color: var(--accent-strong); font-size: 12px; text-underline-offset: 2px; }
@@ -622,10 +643,252 @@
       return {result, warning:[...new Set(warnings.map(value => value.trim()).filter(Boolean))].join('\n')};
     }
 
+    function markdownLinkUrl(value) {
+      try {
+        const url = new URL(value);
+        return ['https:', 'http:', 'mailto:'].includes(url.protocol) ? url.href : '';
+      } catch (_) {
+        return '';
+      }
+    }
+    function appendMarkdownInline(parent, source, depth = 0) {
+      if (depth > 8) {
+        parent.append(document.createTextNode(source));
+        return;
+      }
+      let buffer = '';
+      const flush = () => {
+        if (buffer) parent.append(document.createTextNode(buffer));
+        buffer = '';
+      };
+      for (let i = 0; i < source.length;) {
+        const rest = source.slice(i);
+        if (rest[0] === '\\' && rest.length > 1 && /[\\`*{}\[\]()#+\-.!_>~|]/.test(rest[1])) {
+          buffer += rest[1];
+          i += 2;
+          continue;
+        }
+        if (rest.startsWith('  \n') || rest.startsWith('\\\n')) {
+          flush();
+          parent.append(document.createElement('br'));
+          i += rest[0] === '\\' ? 2 : 3;
+          continue;
+        }
+        if (rest.charCodeAt(0) === 96) {
+          let size = 1;
+          while (rest.charCodeAt(size) === 96) size++;
+          const delimiter = rest.slice(0, size);
+          const end = rest.indexOf(delimiter, size);
+          if (end > size) {
+            flush();
+            const code = document.createElement('code');
+            code.textContent = rest.slice(size, end).replace(/\n/g, ' ');
+            parent.append(code);
+            i += end + size;
+            continue;
+          }
+          buffer += delimiter;
+          i += size;
+          continue;
+        }
+        const link = rest.match(/^\[([^\]\n]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/);
+        const auto = rest.match(/^<(https?:\/\/[^<>\s]+|mailto:[^<>\s]+)>/i);
+        if (link || auto) {
+          const match = link || auto;
+          const url = markdownLinkUrl(link ? link[2] : auto[1]);
+          if (url) {
+            flush();
+            const anchor = document.createElement('a');
+            anchor.href = url;
+            anchor.target = '_blank';
+            anchor.rel = 'noopener noreferrer';
+            if (link) appendMarkdownInline(anchor, link[1], depth + 1);
+            else anchor.textContent = auto[1];
+            parent.append(anchor);
+            i += match[0].length;
+            continue;
+          }
+        }
+        let formatted = false;
+        for (const delimiter of ['***', '___', '**', '__', '*', '_']) {
+          if (!rest.startsWith(delimiter) || (delimiter[0] === '_' && i > 0 && /\w/.test(source[i - 1]))) continue;
+          const size = delimiter.length;
+          if (!rest[size] || /\s/.test(rest[size])) continue;
+          const end = rest.indexOf(delimiter, size);
+          if (end <= size || /\s/.test(rest[end - 1])) continue;
+          if (delimiter[0] === '_' && /\w/.test(rest[end + size] || '')) continue;
+          flush();
+          const el = document.createElement(size === 1 ? 'em' : 'strong');
+          if (size === 3) {
+            const em = document.createElement('em');
+            appendMarkdownInline(em, rest.slice(size, end), depth + 1);
+            el.append(em);
+          } else {
+            appendMarkdownInline(el, rest.slice(size, end), depth + 1);
+          }
+          parent.append(el);
+          i += end + size;
+          formatted = true;
+          break;
+        }
+        if (formatted) continue;
+        buffer += source[i++];
+      }
+      flush();
+    }
+    function markdownListMatch(line) {
+      return line.match(/^( {0,3})([-+*]|\d{1,9}[.)])([ \t]+)(.*)$/);
+    }
+    function markdownFenceMatch(line) {
+      return line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    }
+    function markdownRule(line) {
+      return /^ {0,3}(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,})$/.test(line);
+    }
+    function markdownBlockStart(line) {
+      return !!(markdownFenceMatch(line) || /^ {0,3}#{1,6}(?:\s|$)/.test(line) ||
+        /^ {0,3}>/.test(line) || markdownRule(line) || markdownListMatch(line));
+    }
+    function markdownTableCells(line) {
+      return line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(cell => cell.trim().replace(/\\\|/g, '|'));
+    }
+    function markdownTableDivider(line) {
+      if (!line || !line.includes('|')) return false;
+      const cells = markdownTableCells(line);
+      return cells.length > 1 && cells.every(cell => /^:?-{3,}:?$/.test(cell));
+    }
+    function appendMarkdownBlocks(parent, lines, depth = 0) {
+      if (depth > 12) {
+        const p = document.createElement('p');
+        p.textContent = lines.join('\n');
+        parent.append(p);
+        return;
+      }
+      let i = 0;
+      while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) { i++; continue; }
+        const fence = markdownFenceMatch(line);
+        if (fence) {
+          const marker = fence[1][0];
+          const size = fence[1].length;
+          const codeLines = [];
+          i++;
+          while (i < lines.length) {
+            const closing = lines[i].match(/^ {0,3}(`{3,}|~{3,})\s*$/);
+            if (closing && closing[1][0] === marker && closing[1].length >= size) { i++; break; }
+            codeLines.push(lines[i++]);
+          }
+          const pre = document.createElement('pre');
+          const code = document.createElement('code');
+          code.textContent = codeLines.join('\n');
+          pre.append(code);
+          parent.append(pre);
+          continue;
+        }
+        const heading = line.match(/^ {0,3}(#{1,6})(?:\s+|$)(.*)$/);
+        if (heading) {
+          const el = document.createElement('h' + heading[1].length);
+          appendMarkdownInline(el, heading[2].replace(/\s+#+\s*$/, ''));
+          parent.append(el);
+          i++;
+          continue;
+        }
+        if (markdownRule(line)) {
+          parent.append(document.createElement('hr'));
+          i++;
+          continue;
+        }
+        if (/^ {0,3}>/.test(line)) {
+          const quoted = [];
+          while (i < lines.length && /^ {0,3}>/.test(lines[i])) quoted.push(lines[i++].replace(/^ {0,3}> ?/, ''));
+          const quote = document.createElement('blockquote');
+          appendMarkdownBlocks(quote, quoted, depth + 1);
+          parent.append(quote);
+          continue;
+        }
+        const list = markdownListMatch(line);
+        if (list) {
+          const indent = list[1].length;
+          const ordered = /^\d/.test(list[2]);
+          const el = document.createElement(ordered ? 'ol' : 'ul');
+          if (ordered && parseInt(list[2], 10) !== 1) el.start = parseInt(list[2], 10);
+          while (i < lines.length) {
+            const item = markdownListMatch(lines[i]);
+            if (!item || item[1].length !== indent || /^\d/.test(item[2]) !== ordered) break;
+            const contentIndent = item[1].length + item[2].length + item[3].length;
+            const itemLines = [item[4]];
+            i++;
+            while (i < lines.length) {
+              if (!lines[i].trim()) {
+                let next = i + 1;
+                while (next < lines.length && !lines[next].trim()) next++;
+                if (next < lines.length && lines[next].match(/^ */)[0].length >= contentIndent) {
+                  itemLines.push('');
+                  i++;
+                  continue;
+                }
+                break;
+              }
+              const leading = lines[i].match(/^ */)[0].length;
+              if (leading < contentIndent) break;
+              itemLines.push(lines[i++].slice(contentIndent));
+            }
+            const li = document.createElement('li');
+            appendMarkdownBlocks(li, itemLines, depth + 1);
+            el.append(li);
+          }
+          parent.append(el);
+          continue;
+        }
+        if (line.includes('|') && markdownTableDivider(lines[i + 1])) {
+          const headers = markdownTableCells(line);
+          const wrap = document.createElement('div');
+          wrap.className = 'markdown-table';
+          const table = document.createElement('table');
+          const head = document.createElement('thead');
+          const body = document.createElement('tbody');
+          const row = (values, tag) => {
+            const tr = document.createElement('tr');
+            for (let n = 0; n < headers.length; n++) {
+              const cell = document.createElement(tag);
+              appendMarkdownInline(cell, values[n] || '');
+              tr.append(cell);
+            }
+            return tr;
+          };
+          head.append(row(headers, 'th'));
+          i += 2;
+          while (i < lines.length && lines[i].trim() && lines[i].includes('|')) body.append(row(markdownTableCells(lines[i++]), 'td'));
+          table.append(head, body);
+          wrap.append(table);
+          parent.append(wrap);
+          continue;
+        }
+        const paragraph = [line];
+        i++;
+        while (i < lines.length && lines[i].trim() && !markdownBlockStart(lines[i]) &&
+          !(lines[i].includes('|') && markdownTableDivider(lines[i + 1]))) paragraph.push(lines[i++]);
+        const p = document.createElement('p');
+        appendMarkdownInline(p, paragraph.join('\n'));
+        parent.append(p);
+      }
+    }
+    function renderMarkdown(source) {
+      const fragment = document.createDocumentFragment();
+      appendMarkdownBlocks(fragment, String(source).replace(/\r\n?/g, '\n').split('\n'));
+      return fragment;
+    }
+
     function addMessage(role, text, grounding = {}, filenames = []) {
       const item = document.createElement('div');
       item.className = 'message ' + role;
-      item.append(document.createTextNode(text));
+      if (role === 'assistant' && !Object.prototype.hasOwnProperty.call(grounding, 'voiceWarning')) {
+        item.classList.add('markdown');
+        item.append(renderMarkdown(text));
+      } else {
+        item.append(document.createTextNode(text));
+      }
       if (filenames.length) {
         const fileRow = document.createElement('div');
         fileRow.className = 'message-files';
