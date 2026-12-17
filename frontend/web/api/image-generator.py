@@ -1,3 +1,4 @@
+import inspect
 import json
 import os
 import re
@@ -72,19 +73,25 @@ def _generate_image(prompt):
     try:
         from gradio_client import Client
 
-        client = Client(
-            "Galactus616/Image_Generator",
-            token=os.environ["HF_TOKEN"].strip(),
-            download_files=False,
-            verbose=False,
-            analytics_enabled=False,
-        )
+        parameters = inspect.signature(Client).parameters
+        options = {"download_files": False, "verbose": False}
+        if "token" in parameters:
+            options["token"] = os.environ["HF_TOKEN"].strip()
+        elif "hf_token" in parameters:
+            options["hf_token"] = os.environ["HF_TOKEN"].strip()
+        else:
+            raise RuntimeError("The Gradio client does not support token authentication.")
+        if "analytics_enabled" in parameters:
+            options["analytics_enabled"] = False
+        if "httpx_kwargs" in parameters:
+            options["httpx_kwargs"] = {"timeout": 240.0}
+        client = Client("Galactus616/Image_Generator", **options)
     except Exception as error:
         raise ImageServiceError("connection", error) from error
 
     try:
         outputs = client.predict(
-            prompt.strip(), "", "auto", "auto", "16:9", "auto", 0, -1,
+            prompt.strip(), "", "sdxl", "1024", "16:9", "auto", 25, -1,
             api_name="/generate",
         )
         if not isinstance(outputs, (tuple, list)) or not outputs:
