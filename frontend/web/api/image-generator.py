@@ -7,7 +7,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://galactus616-image-generator.hf.space"
-SPACE_RUN_URL = SPACE_ORIGIN + "/run/generate"
+SPACE_RUN_URL = SPACE_ORIGIN + "/gradio_api/run/generate"
 MAX_BODY_BYTES = 16_000
 MAX_SPACE_RESPONSE_BYTES = 2_000_000
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
@@ -51,6 +51,9 @@ def _image_url(payload):
             continue
         url = candidate.get("url")
         if isinstance(url, str) and url.strip():
+            inline = _image_url(url.strip()) if url.strip().lower().startswith("data:image/") else None
+            if inline:
+                return inline
             resolved = urllib.parse.urljoin(SPACE_ORIGIN + "/", url.strip())
             parsed = urllib.parse.urlparse(resolved)
             if parsed.scheme == "https" and parsed.hostname == urllib.parse.urlparse(SPACE_ORIGIN).hostname:
