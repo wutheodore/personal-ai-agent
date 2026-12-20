@@ -245,42 +245,187 @@
     .install-app-button { min-height: 40px; padding: 0 13px; border: 1px solid var(--border); border-radius: 12px; color: var(--text); background: var(--panel); font-size: 12px; font-weight: 600; white-space: nowrap; }
     .install-app-button:hover { border-color: var(--accent); }
     .install-app-button[hidden] { display: none; }
+  
+    /* Workspace layout */
+    :root {
+      --bg:#151712; --sidebar:#191b13; --panel:#1d1f17; --panel-raised:#25271c;
+      --border:#333629; --text:#f5f3e9; --muted:#aaa896; --subtle:#858472;
+      --accent:#f1d24b; --accent-strong:#e9c53e; --assistant:#1d1f17;
+    }
+    html[data-theme="light"] {
+      --bg:#faf9f3; --sidebar:#f0eee4; --panel:#fffef8; --panel-raised:#f4f1e3;
+      --border:#e1ddca; --text:#28271e; --muted:#716f5d; --subtle:#8b8976;
+      --accent:#e6bf2f; --accent-strong:#92710a; --assistant:#fffef8;
+    }
+    [hidden] { display:none !important; }
+    .icon-sprite { position:absolute; width:0; height:0; overflow:hidden; }
+    .icon { width:20px; height:20px; flex:0 0 auto; fill:none; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; }
+    .app { grid-template-columns:256px minmax(0,1fr); grid-template-rows:minmax(0,1fr); transition:none; }
+    .app.sidebar-collapsed { grid-template-columns:minmax(0,1fr); }
+    .sidebar, .app.sidebar-collapsed .sidebar {
+      display:flex; flex-direction:column; gap:0; min-height:0; overflow-y:auto;
+      padding:20px 16px; background:var(--sidebar); border-right:1px solid var(--border);
+    }
+    .app.sidebar-collapsed .sidebar { display:none; }
+    .brand { gap:10px; padding:0 6px; margin-bottom:24px; }
+    .brand .mark { width:42px; height:42px; filter:none; }
+    .brand > div { font-family:inherit; font-size:23px; font-style:italic; font-weight:750; letter-spacing:-.06em; }
+    .new-chat, .sidebar .new-chat {
+      display:flex; align-items:center; justify-content:center; gap:9px; width:100%;
+      min-height:46px; padding:0 14px; border:0; border-radius:12px; color:var(--accent-ink);
+      background:var(--accent); font-size:14px; font-weight:700;
+    }
+    .new-chat:hover, .sidebar .new-chat:hover { background:var(--accent-strong); }
+    .workspace-nav { display:flex; flex-direction:column; gap:4px; margin-top:18px; }
+    .sidebar .nav-item {
+      min-height:42px; padding:0 13px; display:flex; align-items:center; gap:12px;
+      color:var(--muted); font-size:14px; border:1px solid transparent; border-radius:11px;
+    }
+    .sidebar .nav-item .icon { width:19px; height:19px; }
+    .sidebar .nav-item:hover { color:var(--text); background:var(--panel); }
+    .sidebar .nav-item.active { color:var(--accent); background:color-mix(in srgb,var(--accent) 13%,var(--sidebar)); border-color:color-mix(in srgb,var(--accent) 27%,var(--border)); }
+    .recent-section { margin-top:21px; border-top:1px solid var(--border); padding:20px 8px 0; }
+    .recent-section h2 { margin:0 0 10px; color:var(--subtle); font-size:10px; font-weight:750; letter-spacing:.15em; text-transform:uppercase; }
+    .recent-section button { display:block; width:100%; padding:9px 5px; border:0; border-radius:8px; background:transparent; color:var(--muted); font-size:13px; text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .recent-section button:hover, .recent-section button[aria-current="true"] { color:var(--accent); background:var(--panel); }
+    .recent-hint { color:var(--subtle); font-size:11px; margin:8px 5px; }
+    .nav-backdrop { display:none; }
+    .topbar { min-height:62px; padding:0 28px; }
+    .page-heading { display:flex; align-items:center; gap:13px; }
+    .page-heading strong { font-size:15px; font-weight:650; }
+    .sidebar-toggle { display:grid; place-items:center; width:34px; height:34px; border:0; border-radius:8px; background:transparent; color:var(--muted); }
+    .sidebar-toggle:hover { color:var(--text); background:var(--panel); }
+    .top-actions { gap:12px; }
+    .top-actions .theme-toggle, .top-actions .install-app-button { min-height:34px; height:34px; border-radius:9px; }
+    .top-actions .theme-toggle { min-width:34px; }
+    main { padding:20px clamp(20px,3.5vw,64px) max(14px,env(safe-area-inset-bottom)); }
+    .chat { max-width:940px; gap:12px; }
+    .welcome { max-width:860px; padding:10px 0; align-items:center; gap:0; }
+    .welcome-hero { display:block; width:100%; max-width:860px; height:auto; flex:0 1 auto; }
+    .welcome h1 { font-size:clamp(30px,4vw,48px); line-height:1.12; margin:14px 0 0; font-weight:750; }
+    .welcome h1 span { color:var(--accent); }
+    .welcome p { margin:10px 0 0; font-size:15px; }
+    .composer { border-radius:16px; padding:15px; box-shadow:none; }
+    .composer textarea { min-height:65px; resize:vertical; }
+    .quick-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:9px; flex:0 0 auto; }
+    .chat:has(.welcome[hidden]) .quick-actions { display:none; }
+    .quick-actions button { min-height:42px; padding:9px 12px; text-align:left; color:var(--muted); background:transparent; border:1px solid var(--border); border-radius:11px; font-size:12px; }
+    .quick-actions button:hover { color:var(--text); border-color:var(--accent-strong); background:var(--panel); }
+    .message.user { background:var(--accent); }
+    .tool-view { flex:1 1 0%; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+    .tool-body { width:100%; max-width:960px; margin:0 auto; padding:clamp(22px,5vh,60px) 0 16px; }
+    .tool-heading { margin-bottom:21px; }
+    .tool-heading h1 { font-size:clamp(27px,3vw,36px); line-height:1.2; }
+    .tool-heading p { color:var(--muted); font-size:15px; line-height:1.5; margin:8px 0 0; }
+    .tool-card { margin:0 0 16px; padding:22px; background:var(--panel); border:1px solid var(--border); border-radius:16px; }
+    .tool-card h2 { margin:0 0 16px; font-size:17px; font-weight:650; letter-spacing:-.02em; }
+    .upload-zone {
+      width:100%; min-height:165px; padding:22px; display:flex; flex-direction:column;
+      align-items:center; justify-content:center; gap:8px; border:1px dashed var(--border);
+      border-radius:12px; color:var(--accent); background:color-mix(in srgb,var(--bg) 35%,var(--panel));
+    }
+    .upload-zone .icon { width:25px; height:25px; stroke-width:1.5; }
+    .upload-zone strong { font-size:14px; font-weight:600; }
+    .upload-zone span { color:var(--muted); font-size:12px; font-weight:400; }
+    .upload-zone:hover, .upload-zone.drag-over { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 7%,var(--panel)); }
+    .tool-actions, .image-generator-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:16px; }
+    .tool-card .knowledge-import, .tool-card .secondary-action { min-height:39px; padding:0 14px; border-radius:10px; font-size:13px; font-weight:650; }
+    .tool-card button:disabled { opacity:.55; cursor:not-allowed; }
+    .secondary-action { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--border); color:var(--text); background:transparent; }
+    .secondary-action:hover { border-color:var(--accent-strong); }
+    .secondary-action .icon { width:17px; height:17px; }
+    .tool-card .image-detector-camera { margin:12px 0 0; padding:0; border:0; background:transparent; }
+    .tool-card .knowledge-status { margin:8px 0 0; min-height:0; }
+    .tool-disclosure { color:var(--subtle); font-size:12px; line-height:1.5; }
+    .knowledge-question label { display:block; font-size:13px; color:var(--muted); margin-bottom:8px; }
+    .knowledge-question textarea, .tool-card .image-generator-fields textarea {
+      width:100%; min-height:92px; padding:12px; border:1px solid var(--border);
+      border-radius:10px; background:var(--bg); color:var(--text); font:inherit;
+    }
+    .knowledge-answer { margin-top:16px; line-height:1.55; overflow-wrap:anywhere; }
+    .generator-advanced { border-top:1px solid var(--border); margin-top:18px; padding-top:14px; }
+    .generator-advanced summary { cursor:pointer; color:var(--muted); font-size:14px; font-weight:600; }
+    .generator-advanced .image-generator-fields { margin-top:14px; }
+    .image-generator-fields select { width:100%; min-height:40px; padding:9px; border:1px solid var(--border); border-radius:9px; color:var(--text); background:var(--bg); font:inherit; }
+    .image-generator-fields small { color:var(--subtle); font-size:11px; }
+    .knowledge-empty { color:var(--muted); font-size:13px; }
+    .nav-item:focus-visible, .new-chat:focus-visible, .sidebar-toggle:focus-visible, button:focus-visible, textarea:focus-visible, select:focus-visible { outline:2px solid var(--accent-strong); outline-offset:2px; }
+    @media (max-height:760px) and (min-width:761px) {
+      .welcome-hero { max-width:650px; }
+      .welcome h1 { font-size:clamp(28px,3.5vw,42px); margin-top:8px; }
+      .welcome p { margin-top:6px; }
+    }
+    @media (max-width:760px) {
+      .app, .app.sidebar-collapsed { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+      .sidebar, .app.sidebar-collapsed .sidebar {
+        position:fixed; inset:0 auto 0 0; z-index:20; width:min(280px,85vw);
+        display:none; padding:20px 16px; overflow-y:auto; border-right:1px solid var(--border);
+      }
+      .app.mobile-nav-open .sidebar { display:flex; }
+      .app.mobile-nav-open .nav-backdrop { display:block; position:fixed; inset:0; z-index:19; border:0; background:#0009; }
+      .sidebar .brand .mark { width:42px; height:42px; }
+      .sidebar .new-chat { width:100%; min-height:46px; padding:0 14px; font-size:14px; }
+      .sidebar .nav-item, .sidebar .nav-item.active { display:flex; min-height:42px; padding:0 13px; }
+      .topbar { min-height:58px; padding:0 14px; }
+      .top-actions { gap:7px; }
+      .top-actions .status { display:none; }
+      main { padding:12px 14px max(12px,env(safe-area-inset-bottom)); }
+      .welcome-hero { max-width:540px; }
+      .welcome h1 { margin-top:8px; }
+      .welcome p { font-size:13px; }
+      .quick-actions { grid-template-columns:1fr; gap:5px; }
+      .quick-actions button { min-height:34px; }
+      .tool-body { padding-top:15px; }
+      .tool-card { padding:15px; }
+      .upload-zone { min-height:135px; }
+    }
+    @media (max-width:420px) {
+      .quick-actions { display:none; }
+      .image-generator-fields { grid-template-columns:1fr; }
+      .top-actions .install-app-button { padding:0 8px; }
+    }
+
   </style>
 </head>
 <body>
+  <svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="bi-panel" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></symbol><symbol id="bi-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol><symbol id="bi-chat" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 1-8 8H5l1.6-3.5A8 8 0 1 1 20 11Z"/></symbol><symbol id="bi-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1m0-13c3-2 6-2 9-1v13c-3-1-6-1-9 1m0-13v13"/></symbol><symbol id="bi-wave" viewBox="0 0 24 24"><path d="M3 10v4m4-7v10m5-14v18m5-14v10m4-7v4"/></symbol><symbol id="bi-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m4 17 5-5 4 4 3-3 5 5"/></symbol><symbol id="bi-spark" viewBox="0 0 24 24"><path d="m12 2 2.3 7.7L22 12l-7.7 2.3L12 22l-2.3-7.7L2 12l7.7-2.3L12 2Z"/></symbol><symbol id="bi-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/></symbol><symbol id="bi-camera" viewBox="0 0 24 24"><path d="M4 7h4l2-3h4l2 3h4a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="3.5"/></symbol></svg>
   <div class="app">
-    <nav class="icon-rail" aria-label="Quick navigation">
-      <button class="rail-button active" type="button" aria-label="Chat" title="Chat"><span aria-hidden="true">⌂</span></button>
-      <button class="rail-button" id="rail-new-chat" type="button" aria-label="New chat" title="New chat"><span aria-hidden="true">＋</span></button>
-      <div class="rail-bottom"><button class="rail-button" id="collapse-sidebar" type="button" aria-label="Collapse navigation" title="Collapse navigation"><span aria-hidden="true">‹</span></button></div>
-    </nav>
-    <aside class="sidebar" aria-label="Workspace">
+    <aside class="sidebar" id="workspace-sidebar" aria-label="Workspace">
       <div class="brand"><img class="mark" src="/briseis-logo.svg" alt=""><div>Briseis</div></div>
-      <button class="nav-item new-chat" id="clear" type="button"><span class="nav-icon" aria-hidden="true">✎</span>New chat</button>
-      <button class="nav-item active" type="button" aria-current="page"><span class="nav-icon" aria-hidden="true">✦</span>Chat</button>
-      <button class="nav-item" id="knowledge-open" type="button"><span class="nav-icon" aria-hidden="true">▤</span>Knowledge base</button>
-      <button class="nav-item" id="voice-detector-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">≋</span>Voice Detector</button>
-      <button class="nav-item" id="image-detector-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">▧</span>Image Detector</button>
-      <button class="nav-item" id="image-generator-open" type="button" aria-haspopup="dialog"><span class="nav-icon" aria-hidden="true">✧</span>Image Generator</button>
-      <div class="sidebar-bottom">
-        <div class="section-label">MODEL</div>
-        <div class="model-card"><strong>Gemini Flash-Lite</strong><span>Cloud inference · Ready</span></div>
-      </div>
+      <button class="new-chat" id="clear" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-plus"></use></svg><span>New chat</span></button>
+      <nav class="workspace-nav" aria-label="Briseis tools">
+        <button class="nav-item active" id="chat-open" type="button" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#bi-chat"></use></svg><span>Chat</span></button>
+        <button class="nav-item" id="knowledge-open" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-book"></use></svg><span>Knowledge Base</span></button>
+        <button class="nav-item" id="voice-detector-open" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-wave"></use></svg><span>Voice Detector</span></button>
+        <button class="nav-item" id="image-detector-open" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-image"></use></svg><span>Image Detector</span></button>
+        <button class="nav-item" id="image-generator-open" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-spark"></use></svg><span>Image Generator</span></button>
+      </nav>
+      <section class="recent-section" aria-label="Recent chats">
+        <h2>Recent chats</h2>
+        <div id="recent-chats"></div>
+        <button class="recent-sample" id="sample-chat" type="button">What is AI? <span aria-hidden="true">↗</span></button>
+        <p class="recent-hint" id="recent-hint" hidden>Chats are kept for this session.</p>
+      </section>
     </aside>
+    <button class="nav-backdrop" id="nav-backdrop" type="button" aria-label="Close navigation" hidden></button>
     <section class="main-panel">
       <header class="topbar">
-        
+        <div class="page-heading">
+          <button class="sidebar-toggle" id="collapse-sidebar" type="button" aria-label="Toggle navigation" aria-controls="workspace-sidebar" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#bi-panel"></use></svg></button>
+          <strong id="current-view-title">Chat</strong>
+        </div>
         <div class="top-actions">
           <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Ready</span></div>
-          <button class="install-app-button" id="install-app" type="button">Install app</button>
+          <button class="install-app-button" id="install-app" type="button">Install Apps</button>
           <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Switch to light mode" title="Switch to light mode"><span id="theme-icon" aria-hidden="true">☼</span></button>
         </div>
       </header>
       <main>
         <section class="chat" aria-label="Chat with Briseis">
           <section class="welcome" id="welcome">
-            <img class="mark" src="/briseis-logo.svg" alt="">
-            <h1>How can I help you?</h1>
+            <img class="welcome-hero" src="/briseis-landscape.svg?v=3" alt="">
+            <h1>How can I <span>help you?</span></h1>
+            <p>Ask Briseis a question or choose a tool to get started.</p>
           </section>
           <div class="messages" id="messages" aria-live="polite"></div>
           <div class="error" id="error" role="alert"></div>
@@ -295,80 +440,105 @@
             <p class="file-help voice-check-note" id="voice-check-note" hidden></p>
           </form>
         </section>
-        <dialog class="knowledge-dialog" id="knowledge-dialog" aria-labelledby="knowledge-title">
-          <div class="knowledge-inner">
-            <div class="knowledge-header"><h2 id="knowledge-title">Knowledge base</h2><button class="knowledge-close" id="knowledge-close" type="button" aria-label="Close">×</button></div>
-            <p class="knowledge-copy">Add searchable text documents. Files are sent to Vercel briefly for text extraction; extracted text stays in this browser on this device. Matching excerpts are sent to Google Gemini with your question to generate a reply. Do not add sensitive information.</p>
-            <div class="knowledge-upload">
+
+        <section class="tool-view" id="knowledge-dialog" aria-labelledby="knowledge-title" hidden>
+          <div class="tool-body">
+            <div class="tool-heading"><h1 id="knowledge-title">Knowledge Base</h1><p>Add documents and ask questions about your sources.</p></div>
+            <div class="tool-card">
+              <h2>Source documents</h2>
               <input class="file-input" id="knowledge-file-input" type="file" multiple accept=".pdf,.docx,.pptx,.xlsx,.txt,.md,.csv">
-              <button class="knowledge-import" id="knowledge-import" type="button">＋ Add documents</button>
-              <span class="file-help">PDF, DOCX, PPTX, XLSX, TXT, MD, CSV · up to 2.8 MB each</span>
+              <button class="upload-zone" id="knowledge-import" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-plus"></use></svg><strong>Choose documents or drop here</strong><span>PDF, DOCX, PPTX, XLSX, TXT, MD, CSV · 2.8 MB per file</span></button>
+              <div class="knowledge-status" id="knowledge-status" aria-live="polite"></div>
+              <div class="knowledge-list" id="knowledge-list" aria-live="polite"></div>
             </div>
-            <div class="knowledge-status" id="knowledge-status" aria-live="polite"></div>
-            <div class="knowledge-list" id="knowledge-list" aria-live="polite"></div>
+            <form class="tool-card knowledge-question" id="knowledge-question-form">
+              <label for="knowledge-question">Question</label>
+              <textarea id="knowledge-question" maxlength="4000" placeholder="Ask about your documents…" required></textarea>
+              <div class="tool-actions"><button class="knowledge-import" id="knowledge-ask" type="submit">Ask Briseis</button><span id="knowledge-answer-status" role="status"></span></div>
+              <div class="knowledge-answer markdown" id="knowledge-answer" aria-live="polite" hidden></div>
+            </form>
+            <p class="tool-disclosure">Files are sent to Vercel briefly for text extraction. Extracted text stays in this browser. Matching excerpts are sent to Google Gemini with your question. Avoid sensitive information.</p>
           </div>
-        </dialog>
-        <dialog class="knowledge-dialog" id="voice-detector-dialog" aria-labelledby="voice-detector-title">
-          <div class="knowledge-inner">
-            <div class="knowledge-header"><h2 id="voice-detector-title">Voice Detector</h2><button class="knowledge-close" id="voice-detector-close" type="button" aria-label="Close">×</button></div>
-            <p class="knowledge-copy">Choose one WAV, MP3, OGG, or MP4 file with an audio track, then run the detector. OGG and MP4 audio is converted to WAV in your browser before analysis.</p>
-            <input class="file-input" id="voice-detector-file" type="file" accept=".wav,.mp3,.ogg,.mp4,audio/wav,audio/mpeg,audio/ogg,video/mp4">
-            <div class="voice-check-controls">
-              <button class="knowledge-import" id="voice-detector-choose" type="button">＋ Choose audio</button>
-              <span class="voice-check-selected" id="voice-detector-selected">No audio selected · WAV/MP3 up to 3.3 MB; OGG/MP4 up to 25 MB</span>
-              <button class="knowledge-import" id="voice-detector-run" type="button" disabled>Check audio</button>
-            </div>
-            <div class="knowledge-status" id="voice-detector-status" aria-live="polite"></div>
-            <pre class="voice-check-result" id="voice-detector-result" aria-live="polite" hidden></pre>
-            <div class="voice-detector-warning" id="voice-detector-result-warning" role="note" hidden>
-              <span class="voice-detector-warning-icon" aria-hidden="true">!</span>
-              <p id="voice-detector-result-warning-text"></p>
-            </div>
-          </div>
-        </dialog>
-        <dialog class="knowledge-dialog" id="image-detector-dialog" aria-labelledby="image-detector-title">
-          <div class="knowledge-inner">
-            <div class="knowledge-header"><h2 id="image-detector-title">Image Detector</h2><button class="knowledge-close" id="image-detector-close" type="button" aria-label="Close">×</button></div>
-            <p class="knowledge-copy">Choose a PNG, JPG, or WEBP image, or take a photo with your device camera. Treat the result as an indication, not proof.</p>
-            <input class="file-input" id="image-detector-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
-            <div class="image-detector-camera">
-              <div class="image-detector-camera-actions">
-                <button class="knowledge-import" id="image-detector-camera-start" type="button">Use camera</button>
-                <button class="knowledge-import" id="image-detector-camera-capture" type="button" disabled>Take photo</button>
-                <button class="knowledge-import" id="image-detector-camera-stop" type="button" hidden>Stop camera</button>
-                <span class="knowledge-status" id="image-detector-camera-status" aria-live="polite"></span>
+        </section>
+        <section class="tool-view" id="voice-detector-dialog" aria-labelledby="voice-detector-title" hidden>
+          <div class="tool-body">
+            <div class="tool-heading"><h1 id="voice-detector-title">Voice Detector</h1><p>Check an audio clip for signs of synthetic speech.</p></div>
+            <div class="tool-card">
+              <h2>Audio input</h2>
+              <input class="file-input" id="voice-detector-file" type="file" accept=".wav,.mp3,.ogg,.mp4,.m4a,.webm,audio/*,video/mp4,video/webm">
+              <button class="upload-zone" id="voice-detector-choose" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-plus"></use></svg><strong>Choose audio or drop here</strong><span>WAV, MP3, OGG, MP4, M4A, WebM</span></button>
+              <div class="tool-actions">
+                <button class="secondary-action" id="voice-record" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-mic"></use></svg> <span>Record audio</span></button>
+                <span class="voice-check-selected" id="voice-detector-selected">No audio selected</span>
+                <button class="knowledge-import" id="voice-detector-run" type="button" disabled>Check audio</button>
               </div>
-              <video id="image-detector-camera-video" autoplay playsinline muted hidden></video>
-            </div>
-            <div class="voice-check-controls">
-              <button class="knowledge-import" id="image-detector-choose" type="button">＋ Choose image</button>
-              <span class="voice-check-selected" id="image-detector-selected">No image selected · PNG/JPG/WEBP up to 2.8 MB</span>
-              <button class="knowledge-import" id="image-detector-run" type="button" disabled>Check image</button>
-            </div>
-            <div class="knowledge-status" id="image-detector-status" aria-live="polite"></div>
-            <pre class="voice-check-result" id="image-detector-result" aria-live="polite" hidden></pre>
-          </div>
-        </dialog>
-        <dialog class="knowledge-dialog" id="image-generator-dialog" aria-labelledby="image-generator-title">
-          <div class="knowledge-inner">
-            <div class="knowledge-header"><h2 id="image-generator-title">Image Generator</h2><button class="knowledge-close" id="image-generator-close" type="button" aria-label="Close">×</button></div>
-            <p class="knowledge-copy">Create an image from a text prompt. Generated images are hosted temporarily; save a copy if you want to keep one.</p>
-            <div class="image-generator-fields">
-              <label class="wide" for="image-generator-prompt">Prompt
-                <textarea id="image-generator-prompt" maxlength="2000" placeholder="Describe the image you want…" required></textarea>
-              </label>
-            </div>
-            <div class="image-generator-actions">
-              <button class="knowledge-import" id="image-generator-run" type="button">Generate image</button>
-              <div class="image-generator-status" id="image-generator-status" role="status" aria-live="polite"></div>
-            </div>
-            <div class="image-generator-result" id="image-generator-result" hidden>
-              <img id="image-generator-image" alt="Generated image">
-              <a id="image-generator-download" target="_blank" rel="noopener noreferrer">Open or save image</a>
+              <div class="knowledge-status" id="voice-detector-status" aria-live="polite"></div>
+              <pre class="voice-check-result" id="voice-detector-result" aria-live="polite" hidden></pre>
+              <div class="voice-detector-warning" id="voice-detector-result-warning" role="note" hidden>
+                <span class="voice-detector-warning-icon" aria-hidden="true">!</span>
+                <p id="voice-detector-result-warning-text"></p>
+              </div>
             </div>
           </div>
-        </dialog>
-        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Galactus616 Voice Checker V2 Hugging Face Space for analysis. OGG and MP4 files are converted to WAV in your browser; the model analyzes up to 120 seconds. The model reports calibrated scores, but its result is an indication, not proof. Image Detector sends the selected or camera-captured image to the Galactus616 Image Checker Hugging Face Space for analysis. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
+        </section>
+        <section class="tool-view" id="image-detector-dialog" aria-labelledby="image-detector-title" hidden>
+          <div class="tool-body">
+            <div class="tool-heading"><h1 id="image-detector-title">Image Detector</h1><p>Check an image for signs of AI generation.</p></div>
+            <div class="tool-card">
+              <h2>Source image</h2>
+              <input class="file-input" id="image-detector-file" type="file" accept=".png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp">
+              <button class="upload-zone" id="image-detector-choose" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-plus"></use></svg><strong>Choose an image or drop here</strong><span>PNG, JPG, WebP · 2.8 MB per file</span></button>
+              <div class="image-detector-camera">
+                <div class="image-detector-camera-actions">
+                  <button class="secondary-action" id="image-detector-camera-start" type="button"><svg class="icon" aria-hidden="true"><use href="#bi-camera"></use></svg> Use camera</button>
+                  <button class="secondary-action" id="image-detector-camera-capture" type="button" disabled>Take photo</button>
+                  <button class="secondary-action" id="image-detector-camera-stop" type="button" hidden>Stop camera</button>
+                  <span class="knowledge-status" id="image-detector-camera-status" aria-live="polite"></span>
+                </div>
+                <video id="image-detector-camera-video" autoplay playsinline muted hidden></video>
+              </div>
+              <div class="tool-actions">
+                <span class="voice-check-selected" id="image-detector-selected">No image selected</span>
+                <button class="knowledge-import" id="image-detector-run" type="button" disabled>Check image</button>
+              </div>
+              <div class="knowledge-status" id="image-detector-status" aria-live="polite"></div>
+              <pre class="voice-check-result" id="image-detector-result" aria-live="polite" hidden></pre>
+            </div>
+          </div>
+        </section>
+        <section class="tool-view" id="image-generator-dialog" aria-labelledby="image-generator-title" hidden>
+          <div class="tool-body">
+            <div class="tool-heading"><h1 id="image-generator-title">Image Generator</h1><p>Turn a description into an image.</p></div>
+            <div class="tool-card">
+              <h2>Image prompt</h2>
+              <div class="image-generator-fields">
+                <label class="wide" for="image-generator-prompt">Prompt
+                  <textarea id="image-generator-prompt" maxlength="2000" placeholder="Describe the image you want…" required></textarea>
+                </label>
+              </div>
+              <details class="generator-advanced">
+                <summary>Advanced settings</summary>
+                <div class="image-generator-fields">
+                  <label>Model<select id="generator-model"><option value="auto">Auto / Best available</option><option value="sdxl">SDXL 1.0</option><option value="sd15">Stable Diffusion 1.5</option></select></label>
+                  <label>Image resolution<select id="generator-resolution"><option value="auto">Auto / Best</option><option value="512">512 × 512</option><option value="1024">1024 × 1024</option><option value="hd">HD</option><option value="ultra_hd">Ultra HD</option></select></label>
+                  <label id="generator-aspect-label" hidden>Aspect ratio<select id="generator-aspect"><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option></select></label>
+                  <label>Scheduler<select id="generator-scheduler"><option value="auto">Auto / Best</option><option>DPM++ 2M Karras</option><option>Euler A</option><option>Euler</option><option>DDIM</option><option>UniPC</option></select></label>
+                  <label>Inference steps<input id="generator-steps" type="number" min="0" max="50" step="1" value="0"><small>0 selects Auto / Best.</small></label>
+                  <label>Seed<input id="generator-seed" type="number" min="-1" max="4294967295" step="1" value="-1"><small>-1 selects a random seed.</small></label>
+                  <label class="wide">Negative prompt<textarea id="generator-negative" maxlength="2000" placeholder="Describe what to avoid (optional)…"></textarea></label>
+                </div>
+              </details>
+              <div class="image-generator-actions">
+                <button class="knowledge-import" id="image-generator-run" type="button">Generate image</button>
+                <div class="image-generator-status" id="image-generator-status" role="status" aria-live="polite"></div>
+              </div>
+              <div class="image-generator-result" id="image-generator-result" hidden>
+                <img id="image-generator-image" alt="Generated image">
+                <a id="image-generator-download" target="_blank" rel="noopener noreferrer">Open or save image</a>
+              </div>
+            </div>
+          </div>
+        </section>        <details class="notice"><summary>Privacy info</summary><p>Messages and attached chat files are sent to Google Gemini to generate replies. On unpaid API usage, Google may use prompts and responses to improve its products. Knowledge-base files are temporarily sent to Vercel to extract text; extracted text remains in this browser on this device. Relevant excerpts are sent to Google Gemini with your question. Clicking Check audio sends the selected audio to the Galactus616 Voice Checker V2 Hugging Face Space for analysis. OGG and MP4 files are converted to WAV in your browser; the model analyzes up to 120 seconds. The model reports calibrated scores, but its result is an indication, not proof. Image Detector sends the selected or camera-captured image to the Galactus616 Image Checker Hugging Face Space for analysis. Image Generator sends its prompt and settings to the Hugging Face Image Generator Space. Don’t include passwords or sensitive personal information. Google’s terms apply.</p></details>
       </main>
     </section>
   </div>
@@ -545,10 +715,9 @@
 
     document.getElementById('knowledge-open').addEventListener('click', async () => {
       knowledgeStatus.textContent = '';
+      showTool('knowledge');
       await renderKnowledgeDocuments();
-      knowledgeDialog.showModal();
     });
-    document.getElementById('knowledge-close').addEventListener('click', () => knowledgeDialog.close());
     document.getElementById('knowledge-import').addEventListener('click', () => knowledgeInput.click());
     knowledgeInput.addEventListener('change', async () => {
       const files = Array.from(knowledgeInput.files || []);
@@ -1047,11 +1216,11 @@
 
     async function prepareVoiceCheckFile(file) {
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-      if (!['.ogg', '.mp4'].includes(extension)) return encodeFile(file);
+      if (!['.ogg', '.mp4', '.m4a', '.webm'].includes(extension)) return encodeFile(file);
       let audioContext;
       try {
         if (!window.AudioContext || !window.OfflineAudioContext) {
-          throw new Error('This browser cannot convert OGG or MP4 audio. Try WAV or MP3.');
+          throw new Error('This browser cannot convert OGG, MP4, M4A, or WebM audio. Try WAV or MP3.');
         }
         audioContext = new AudioContext();
         const decoded = await audioContext.decodeAudioData(await file.arrayBuffer());
@@ -1092,7 +1261,7 @@
         return encodeFile(new File([wav], basename + '.wav', {type:'audio/wav'}));
       } catch (error) {
         if (error instanceof Error && /No audio track|cannot convert/i.test(error.message)) throw error;
-        throw new Error('Could not read the audio track in this OGG or MP4 file. Try an OGG/MP4 with a supported audio codec, or use WAV/MP3.');
+        throw new Error('Could not read the audio track in this audio file. Try a file with a supported audio codec, or use WAV/MP3.');
       } finally {
         if (audioContext && audioContext.state !== 'closed') await audioContext.close().catch(() => {});
       }
@@ -1106,6 +1275,7 @@
       const requestText = 'Check whether this audio may be AI-generated.';
       errorEl.style.display = 'none';
       welcome.hidden = true;
+      ensureChat(requestText);
       addMessage('user', requestText, {}, [file.name]);
       messages.push({role:'user', content:requestText});
       setBusy(true);
@@ -1136,38 +1306,35 @@
     document.getElementById('voice-detector-open').addEventListener('click', () => {
       voiceDetectorInput.value = '';
       voiceDetectorFile = null;
-      voiceDetectorSelected.textContent = 'No audio selected · WAV/MP3 up to 3.3 MB; OGG/MP4 up to 25 MB';
+      voiceDetectorSelected.textContent = 'No audio selected · WAV/MP3 up to 3.3 MB; other formats up to 25 MB';
       voiceDetectorStatus.textContent = '';
       voiceDetectorResult.textContent = '';
       voiceDetectorResult.hidden = true;
       voiceDetectorResultWarningText.textContent = '';
       voiceDetectorResultWarning.hidden = true;
       voiceDetectorRun.disabled = true;
-      voiceDetectorDialog.showModal();
+      showTool('voice-detector');
     });
-    document.getElementById('voice-detector-close').addEventListener('click', () => voiceDetectorDialog.close());
     document.getElementById('voice-detector-choose').addEventListener('click', () => voiceDetectorInput.click());
-    voiceDetectorInput.addEventListener('change', () => {
-      const file = voiceDetectorInput.files?.[0] || null;
-      voiceDetectorInput.value = '';
+    function selectVoiceDetectorFile(file) {
       voiceDetectorResult.textContent = '';
       voiceDetectorResult.hidden = true;
       voiceDetectorResultWarningText.textContent = '';
       voiceDetectorResultWarning.hidden = true;
       if (!file) return;
       const extension = file.name.slice(file.name.lastIndexOf('.')).toLowerCase();
-      if (!VOICE_CHECK_EXTENSIONS.has(extension)) {
+      if (!new Set([...VOICE_CHECK_EXTENSIONS, '.m4a', '.webm']).has(extension)) {
         voiceDetectorFile = null;
-        voiceDetectorSelected.textContent = 'Choose a WAV, MP3, OGG, or MP4 file with an audio track.';
-        voiceDetectorStatus.textContent = 'This detector accepts WAV, MP3, OGG, and MP4 files with an audio track.';
+        voiceDetectorSelected.textContent = 'Choose a WAV, MP3, OGG, MP4, M4A, or WebM file with an audio track.';
+        voiceDetectorStatus.textContent = 'This detector accepts WAV, MP3, OGG, MP4, M4A, and WebM files with an audio track.';
         voiceDetectorRun.disabled = true;
         return;
       }
-      const sourceLimit = ['.ogg', '.mp4'].includes(extension) ? 25_000_000 : 3_300_000;
+      const sourceLimit = ['.ogg', '.mp4', '.m4a', '.webm'].includes(extension) ? 25_000_000 : 3_300_000;
       if (file.size < 1 || file.size > sourceLimit) {
         voiceDetectorFile = null;
         voiceDetectorSelected.textContent = file.name;
-        voiceDetectorStatus.textContent = file.size < 1 ? 'The selected file is empty.' : 'Keep WAV/MP3 below 3.3 MB and OGG/MP4 below 25 MB.';
+        voiceDetectorStatus.textContent = file.size < 1 ? 'The selected file is empty.' : 'Keep WAV/MP3 below 3.3 MB and other formats below 25 MB.';
         voiceDetectorRun.disabled = true;
         return;
       }
@@ -1175,6 +1342,11 @@
       voiceDetectorSelected.textContent = file.name + ' · ' + (file.size / 1024).toFixed(0) + ' KB';
       voiceDetectorStatus.textContent = '';
       voiceDetectorRun.disabled = false;
+    }
+    voiceDetectorInput.addEventListener('change', () => {
+      const file = voiceDetectorInput.files?.[0] || null;
+      voiceDetectorInput.value = '';
+      selectVoiceDetectorFile(file);
     });
     voiceDetectorRun.addEventListener('click', async () => {
       if (!voiceDetectorFile || voiceDetectorRun.disabled) return;
@@ -1261,10 +1433,8 @@
       imageDetectorResult.textContent = '';
       imageDetectorResult.hidden = true;
       imageDetectorRun.disabled = true;
-      imageDetectorDialog.showModal();
+      showTool('image-detector');
     });
-    document.getElementById('image-detector-close').addEventListener('click', () => imageDetectorDialog.close());
-    imageDetectorDialog.addEventListener('close', stopImageDetectorCamera);
     document.getElementById('image-detector-choose').addEventListener('click', () => imageDetectorInput.click());
     imageDetectorInput.addEventListener('change', () => {
       const file = imageDetectorInput.files?.[0] || null;
@@ -1376,10 +1546,9 @@
       imageGeneratorStatus.textContent = '';
       imageGeneratorStatus.removeAttribute('role');
       imageGeneratorResult.hidden = true;
-      imageGeneratorDialog.showModal();
+      showTool('image-generator');
       imageGeneratorPrompt.focus();
     });
-    document.getElementById('image-generator-close').addEventListener('click', () => imageGeneratorDialog.close());
     imageGeneratorImage.addEventListener('error', () => {
       imageGeneratorResult.hidden = true;
       imageGeneratorStatus.textContent = 'The temporary image link could not be opened. Please generate it again.';
@@ -1393,6 +1562,8 @@
         imageGeneratorPrompt.focus();
         return;
       }
+      const settings = getGeneratorSettings();
+      if (!settings) return;
       imageGeneratorRun.disabled = true;
       imageGeneratorStatus.textContent = 'Generating image… This may take a little while.';
       imageGeneratorStatus.setAttribute('role', 'status');
@@ -1401,7 +1572,7 @@
         const response = await fetch('/api/image-generator', {
           method:'POST',
           headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({prompt})
+          body:JSON.stringify({prompt, settings})
         });
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'Image Generator could not create an image.');
@@ -1431,6 +1602,7 @@
       const filesToSend = selectedFiles.slice();
       errorEl.style.display = 'none';
       welcome.hidden = true;
+      ensureChat(requestText);
       addMessage('user', requestText, {}, filesToSend.map((file) => file.name));
       messages.push({role:'user', content:requestText});
       promptBox.value = '';
@@ -1471,16 +1643,284 @@
         form.requestSubmit();
       }
     });
-    document.getElementById('clear').addEventListener('click', clearChat);
-    document.getElementById('rail-new-chat').addEventListener('click', clearChat);
+
     const appShell = document.querySelector('.app');
     const collapseButton = document.getElementById('collapse-sidebar');
+    const navBackdrop = document.getElementById('nav-backdrop');
+    const chatView = document.querySelector('.chat');
+    const mobileNav = window.matchMedia('(max-width: 760px)');
+    const views = {
+      chat: {title:'Chat', button:'chat-open', element:chatView},
+      knowledge: {title:'Knowledge Base', button:'knowledge-open', element:knowledgeDialog},
+      'voice-detector': {title:'Voice Detector', button:'voice-detector-open', element:voiceDetectorDialog},
+      'image-detector': {title:'Image Detector', button:'image-detector-open', element:imageDetectorDialog},
+      'image-generator': {title:'Image Generator', button:'image-generator-open', element:imageGeneratorDialog}
+    };
+    let currentTool = 'chat';
+    let activeChatId = null;
+    let nextChatId = 1;
+    const recentChats = [];
+
+    function updateNavState() {
+      const expanded = mobileNav.matches
+        ? appShell.classList.contains('mobile-nav-open')
+        : !appShell.classList.contains('sidebar-collapsed');
+      collapseButton.setAttribute('aria-expanded', String(expanded));
+      navBackdrop.hidden = !mobileNav.matches || !expanded;
+    }
+    function closeMobileNav() {
+      appShell.classList.remove('mobile-nav-open');
+      updateNavState();
+    }
+    function showTool(name) {
+      if (!views[name]) return;
+      if (currentTool === 'image-detector' && name !== currentTool) stopImageDetectorCamera();
+      if (currentTool === 'voice-detector' && name !== currentTool) stopVoiceRecording(true);
+      currentTool = name;
+      for (const [key, view] of Object.entries(views)) {
+        view.element.hidden = key !== name;
+        const button = document.getElementById(view.button);
+        button.classList.toggle('active', key === name);
+        if (key === name) button.setAttribute('aria-current', 'page');
+        else button.removeAttribute('aria-current');
+      }
+      document.getElementById('current-view-title').textContent = views[name].title;
+      closeMobileNav();
+    }
     collapseButton.addEventListener('click', () => {
-      const collapsed = appShell.classList.toggle('sidebar-collapsed');
-      collapseButton.setAttribute('aria-label', collapsed ? 'Expand navigation' : 'Collapse navigation');
-      collapseButton.title = collapsed ? 'Expand navigation' : 'Collapse navigation';
+      if (mobileNav.matches) appShell.classList.toggle('mobile-nav-open');
+      else appShell.classList.toggle('sidebar-collapsed');
+      updateNavState();
     });
-    document.getElementById('clear-chat').addEventListener('click', clearChat);
+    navBackdrop.addEventListener('click', closeMobileNav);
+    mobileNav.addEventListener('change', closeMobileNav);
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && appShell.classList.contains('mobile-nav-open')) closeMobileNav();
+    });
+    updateNavState();
+
+    function saveActiveChat() {
+      const record = recentChats.find(chat => chat.id === activeChatId);
+      if (!record) return;
+      record.nodes = Array.from(messagesEl.childNodes);
+      record.history = messages.map(item => ({...item}));
+      record.draft = promptBox.value;
+      record.files = selectedFiles.slice();
+    }
+    function renderRecentChats() {
+      const list = document.getElementById('recent-chats');
+      list.replaceChildren();
+      for (const chat of recentChats) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = chat.title;
+        button.title = chat.title;
+        if (chat.id === activeChatId) button.setAttribute('aria-current', 'true');
+        button.addEventListener('click', () => openRecentChat(chat.id));
+        list.appendChild(button);
+      }
+      document.getElementById('sample-chat').hidden = recentChats.length > 0;
+      document.getElementById('recent-hint').hidden = recentChats.length === 0;
+    }
+    function ensureChat(title) {
+      if (activeChatId !== null) return;
+      const cleanTitle = String(title || 'New chat').replace(/\s+/g, ' ').trim();
+      activeChatId = nextChatId++;
+      recentChats.unshift({id:activeChatId, title:cleanTitle.length > 34 ? cleanTitle.slice(0, 34) + '…' : cleanTitle,
+        nodes:[], history:[], draft:'', files:[]});
+      if (recentChats.length > 20) recentChats.pop();
+      renderRecentChats();
+    }
+    function openRecentChat(id) {
+      if (send.disabled) return;
+      const record = recentChats.find(chat => chat.id === id);
+      if (!record) return;
+      if (activeChatId !== id) {
+        saveActiveChat();
+        activeChatId = id;
+        messages.splice(0, messages.length, ...record.history.map(item => ({...item})));
+        messagesEl.replaceChildren(...record.nodes);
+        welcome.hidden = record.history.length > 0;
+        promptBox.value = record.draft;
+        selectedFiles.splice(0, selectedFiles.length, ...record.files);
+        renderSelectedFiles();
+        errorEl.style.display = 'none';
+      }
+      showTool('chat');
+      renderRecentChats();
+      promptBox.focus();
+    }
+    function startNewChat() {
+      if (send.disabled) return;
+      saveActiveChat();
+      activeChatId = null;
+      clearChat();
+      showTool('chat');
+      renderRecentChats();
+    }
+    document.getElementById('clear').addEventListener('click', startNewChat);
+    document.getElementById('chat-open').addEventListener('click', () => showTool('chat'));
+    document.getElementById('clear-chat').addEventListener('click', () => {
+      if (send.disabled) return;
+      const index = recentChats.findIndex(chat => chat.id === activeChatId);
+      if (index !== -1) recentChats.splice(index, 1);
+      activeChatId = null;
+      clearChat();
+      renderRecentChats();
+    });
+    document.getElementById('sample-chat').addEventListener('click', () => {
+      if (send.disabled) return;
+      startNewChat();
+      ensureChat('What is AI?');
+      welcome.hidden = true;
+      addMessage('user', 'What is AI?');
+      const answer = 'Artificial intelligence (AI) is technology that enables computers to perform tasks such as understanding language, recognizing images, and making predictions.';
+      addMessage('assistant', answer);
+      messages.push({role:'user',content:'What is AI?'}, {role:'assistant',content:answer});
+      saveActiveChat();
+    });
+    renderRecentChats();
+
+    function bindDropZone(buttonId, input) {
+      const zone = document.getElementById(buttonId);
+      for (const type of ['dragenter', 'dragover']) zone.addEventListener(type, event => {
+        event.preventDefault();
+        zone.classList.add('drag-over');
+      });
+      zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+      zone.addEventListener('drop', event => {
+        event.preventDefault();
+        zone.classList.remove('drag-over');
+        if (!event.dataTransfer?.files.length) return;
+        const transfer = new DataTransfer();
+        const files = Array.from(event.dataTransfer.files);
+        for (const file of (input.multiple ? files : files.slice(0, 1))) transfer.items.add(file);
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', {bubbles:true}));
+      });
+    }
+    bindDropZone('knowledge-import', knowledgeInput);
+    bindDropZone('voice-detector-choose', voiceDetectorInput);
+    bindDropZone('image-detector-choose', imageDetectorInput);
+
+    let voiceRecorder = null;
+    let voiceStream = null;
+    let voiceTimer = null;
+    let discardRecording = false;
+    const recordButton = document.getElementById('voice-record');
+    function stopVoiceRecording(discard = false) {
+      if (discard) discardRecording = true;
+      if (voiceTimer) clearTimeout(voiceTimer);
+      voiceTimer = null;
+      if (voiceRecorder && voiceRecorder.state !== 'inactive') voiceRecorder.stop();
+      if (voiceStream) voiceStream.getTracks().forEach(track => track.stop());
+      voiceStream = null;
+    }
+    recordButton.addEventListener('click', async () => {
+      if (voiceRecorder && voiceRecorder.state === 'recording') {
+        stopVoiceRecording(false);
+        return;
+      }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        voiceDetectorStatus.textContent = 'Recording is unavailable in this browser. Choose an audio file instead.';
+        return;
+      }
+      recordButton.disabled = true;
+      voiceDetectorStatus.textContent = 'Requesting microphone permission…';
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+        if (currentTool !== 'voice-detector') { stream.getTracks().forEach(track => track.stop()); return; }
+        voiceStream = stream;
+        discardRecording = false;
+        const mime = ['audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/mp4']
+          .find(type => MediaRecorder.isTypeSupported(type));
+        const chunks = [];
+        const recorder = new MediaRecorder(stream, mime ? {mimeType:mime} : undefined);
+        voiceRecorder = recorder;
+        recorder.addEventListener('dataavailable', event => { if (event.data.size) chunks.push(event.data); });
+        recorder.addEventListener('stop', () => {
+          stream.getTracks().forEach(track => track.stop());
+          if (voiceTimer) clearTimeout(voiceTimer);
+          voiceTimer = null;
+          voiceStream = null;
+          voiceRecorder = null;
+          recordButton.querySelector('span').textContent = 'Record audio';
+          if (discardRecording || !chunks.length) return;
+          const type = recorder.mimeType || mime || 'audio/webm';
+          const extension = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+          selectVoiceDetectorFile(new File(chunks, 'recording.' + extension, {type}));
+        }, {once:true});
+        recorder.addEventListener('error', () => {
+          discardRecording = true;
+          stopVoiceRecording(true);
+          recordButton.querySelector('span').textContent = 'Record audio';
+          voiceDetectorStatus.textContent = 'Recording failed. Please try again.';
+        });
+        recorder.start();
+        recordButton.querySelector('span').textContent = 'Stop recording';
+        voiceDetectorStatus.textContent = 'Recording… up to 100 seconds.';
+        voiceTimer = setTimeout(() => stopVoiceRecording(false), 100000);
+      } catch (_) {
+        if (voiceStream) voiceStream.getTracks().forEach(track => track.stop());
+        voiceStream = null;
+        voiceRecorder = null;
+        voiceDetectorStatus.textContent = 'Microphone access was denied or is unavailable.';
+      } finally {
+        recordButton.disabled = false;
+      }
+    });
+
+    const knowledgeQuestionForm = document.getElementById('knowledge-question-form');
+    knowledgeQuestionForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const question = document.getElementById('knowledge-question').value.trim();
+      const ask = document.getElementById('knowledge-ask');
+      const status = document.getElementById('knowledge-answer-status');
+      const answer = document.getElementById('knowledge-answer');
+      if (!question || ask.disabled) return;
+      ask.disabled = true;
+      answer.hidden = true;
+      status.textContent = 'Searching your documents…';
+      try {
+        const knowledge = await findRelevantKnowledge(question);
+        if (!knowledge.context) { status.textContent = 'No matching passages found. Add a document or try another question.'; return; }
+        status.textContent = 'Preparing your answer…';
+        const response = await fetch('/api/chat', {method:'POST', headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({messages:[{role:'user',content:question}],attachments:[],knowledgeContext:knowledge.context})});
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !String(data.reply || '').trim()) throw new Error(data.error || 'Briseis could not answer right now.');
+        answer.replaceChildren(renderMarkdown(data.reply));
+        const sources = document.createElement('p');
+        sources.className = 'tool-disclosure';
+        sources.textContent = 'Sources: ' + knowledge.sources.join(', ');
+        answer.appendChild(sources);
+        answer.hidden = false;
+        status.textContent = 'Answer ready.';
+      } catch (error) {
+        status.textContent = error instanceof Error ? error.message : 'Briseis could not answer right now.';
+      } finally { ask.disabled = false; }
+    });
+
+    const resolution = document.getElementById('generator-resolution');
+    const aspectLabel = document.getElementById('generator-aspect-label');
+    function updateAspectSetting() {
+      aspectLabel.hidden = !['hd', 'ultra_hd'].includes(resolution.value);
+    }
+    resolution.addEventListener('change', updateAspectSetting);
+    updateAspectSetting();
+    function getGeneratorSettings() {
+      const steps = document.getElementById('generator-steps');
+      const seed = document.getElementById('generator-seed');
+      if (!steps.reportValidity() || !seed.reportValidity()) return null;
+      return {
+        negative_prompt:document.getElementById('generator-negative').value.trim(),
+        model:document.getElementById('generator-model').value,
+        resolution:resolution.value,
+        aspect_ratio:document.getElementById('generator-aspect').value,
+        scheduler:document.getElementById('generator-scheduler').value,
+        steps:Number(steps.value), seed:Number(seed.value)
+      };
+    }
     document.querySelectorAll('.suggestion').forEach((button) => {
       button.addEventListener('click', () => {
         promptBox.value = button.dataset.prompt || '';

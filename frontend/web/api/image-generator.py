@@ -6,7 +6,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://galactus616-image-generator.hf.space"
-MAX_BODY_BYTES = 16_000
+MAX_BODY_BYTES = 32_000
 DEFAULT_ORIGINS = {"https://briseis.lol", "https://www.briseis.lol"}
 
 
@@ -69,7 +69,38 @@ class ImageServiceError(Exception):
         self.cause = cause
 
 
-def _generate_image(prompt):
+def _generator_settings(value):
+    if value is None:
+        return {"negative_prompt": "", "model": "sdxl", "resolution": "1024",
+                "aspect_ratio": "16:9", "scheduler": "auto", "steps": 25, "seed": -1}
+    if not isinstance(value, dict):
+        raise ValueError("Invalid settings.")
+    choices = {
+        "model": {"auto", "sdxl", "sd15"},
+        "resolution": {"auto", "512", "1024", "hd", "ultra_hd"},
+        "aspect_ratio": {"16:9", "9:16"},
+        "scheduler": {"auto", "DPM++ 2M Karras", "Euler A", "Euler", "DDIM", "UniPC"},
+    }
+    settings = {}
+    defaults = {"model": "auto", "resolution": "auto", "aspect_ratio": "16:9", "scheduler": "auto"}
+    for key, allowed in choices.items():
+        item = value.get(key, defaults[key])
+        if not isinstance(item, str) or item not in allowed:
+            raise ValueError("Invalid " + key + ".")
+        settings[key] = item
+    negative = value.get("negative_prompt", "")
+    if not isinstance(negative, str) or len(negative) > 2000:
+        raise ValueError("Invalid negative prompt.")
+    settings["negative_prompt"] = negative.strip()
+    for key, default, low, high in (("steps", 0, 0, 50), ("seed", -1, -1, 4294967295)):
+        item = value.get(key, default)
+        if type(item) is not int or not low <= item <= high:
+            raise ValueError("Invalid " + key + ".")
+        settings[key] = item
+    return settings
+
+
+def _generate_image(prompt, settings):
     try:
         from gradio_client import Client
 
@@ -91,7 +122,8 @@ def _generate_image(prompt):
 
     try:
         outputs = client.predict(
-            prompt.strip(), "", "sdxl", "1024", "16:9", "auto", 25, -1,
+            prompt.strip(), settings["negative_prompt"], settings["model"], settings["resolution"],
+            settings["aspect_ratio"], settings["scheduler"], settings["steps"], settings["seed"],
             api_name="/generate",
         )
         if not isinstance(outputs, (tuple, list)) or not outputs:
@@ -154,11 +186,16 @@ class handler(BaseHTTPRequestHandler):
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 2000:
             return self._send(400, {"error": "Enter a prompt of up to 2,000 characters."})
 
+        try:
+            settings = _generator_settings(body.get("settings"))
+        except ValueError as error:
+            return self._send(400, {"error": str(error)})
+
         hf_token = os.environ.get("HF_TOKEN", "").strip()
         if not hf_token:
             return self._send(503, {"error": "The Image Generator is not configured yet. Ask the Briseis administrator to finish its server setup."})
         try:
-            result = _generate_image(prompt)
+            result = _generate_image(prompt, settings)
             image_url = _image_url(result)
             if not image_url:
                 return self._send(502, {"error": "The image service did not return a displayable image. Please try again."})
