@@ -1,5 +1,5 @@
-const CACHE_NAME = 'briseis-app-shell-v3';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/briseis-logo.svg', '/briseis-landscape.svg', '/icons/briseis-192.png', '/icons/briseis-512.png'];
+const CACHE_NAME = 'briseis-app-shell-v4';
+const APP_SHELL = ['/', '/manifest.webmanifest', '/briseis-logo.svg', '/briseis-landscape.svg?v=2', '/icons/briseis-192.png', '/icons/briseis-512.png'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
