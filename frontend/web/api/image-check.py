@@ -10,7 +10,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://galactus616-image-checker-newest-09-12-2026.hf.space"
-PREDICT_URL = SPACE_ORIGIN + "/run/predict"
+PREDICT_URL = SPACE_ORIGIN + "/gradio_api/call/predict"
 MAX_BODY_BYTES = 4_100_000
 MAX_IMAGE_BYTES = 2_800_000
 MAX_SPACE_RESPONSE_BYTES = 2_000_000
@@ -43,50 +43,80 @@ def _safe_name(value):
     return value[:120] or "image.png"
 
 
+def _open_space_request(url, body, headers, hf_token, timeout=240):
+    request = urllib.request.Request(url, data=body, headers=headers, method="POST" if body is not None else "GET")
+    try:
+        return urllib.request.urlopen(request, timeout=timeout)
+    except urllib.error.HTTPError as error:
+        # The Space is public, but keep compatibility with private deployments.
+        if not hf_token or error.code not in (401, 403, 404):
+            raise
+        error.close()
+        public_headers = {key: value for key, value in headers.items() if key.lower() != "authorization"}
+        public_request = urllib.request.Request(
+            url, data=body, headers=public_headers,
+            method="POST" if body is not None else "GET",
+        )
+        return urllib.request.urlopen(public_request, timeout=timeout)
+
+
 def _analyze_image(name, mime_type, image):
     encoded = base64.b64encode(image).decode("ascii")
-    body = json.dumps({
-        "image": {
-            "path": None,
-            "url": f"data:{mime_type};base64,{encoded}",
-            "size": len(image),
-            "orig_name": name,
-            "mime_type": mime_type,
-            "is_stream": False,
-            "meta": {"_type": "gradio.FileData"},
-        }
-    }).encode("utf-8")
+    file_data = {
+        "path": None,
+        "url": f"data:{mime_type};base64,{encoded}",
+        "size": len(image),
+        "orig_name": name,
+        "mime_type": mime_type,
+        "is_stream": False,
+        "meta": {"_type": "gradio.FileData"},
+    }
+    body = json.dumps({"data": [file_data]}).encode("utf-8")
     headers = {"Content-Type": "application/json", "Accept": "application/json"}
     hf_token = os.environ.get("HF_TOKEN", "").strip()
     if hf_token:
         headers["Authorization"] = f"Bearer {hf_token}"
-    request = urllib.request.Request(
-        PREDICT_URL,
-        data=body,
-        headers=headers,
-        method="POST",
-    )
-    try:
-        response_context = urllib.request.urlopen(request, timeout=240)
-    except urllib.error.HTTPError as error:
-        # This Space is public. Retry without a possibly stale or unrelated token
-        # when Hugging Face rejects the authenticated request as unauthorized or
-        # hides the route behind a 404. Keep the retry body and endpoint identical.
-        if not hf_token or error.code not in (401, 403, 404):
-            raise
-        error.close()
-        public_request = urllib.request.Request(
-            PREDICT_URL,
-            data=body,
-            headers={"Content-Type": "application/json", "Accept": "application/json"},
-            method="POST",
-        )
-        response_context = urllib.request.urlopen(public_request, timeout=240)
-    with response_context as response:
+
+    with _open_space_request(PREDICT_URL, body, headers, hf_token) as response:
         raw = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
     if len(raw) > MAX_SPACE_RESPONSE_BYTES:
         raise ValueError("Image Detector returned an unexpectedly large response.")
-    return json.loads(raw.decode("utf-8"))
+    try:
+        queued = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise ValueError("Image Detector did not return a valid queue response.") from error
+    event_id = queued.get("event_id") if isinstance(queued, dict) else None
+    if not isinstance(event_id, str) or not event_id:
+        raise ValueError("Image Detector did not provide a queue event ID.")
+
+    result_url = PREDICT_URL + "/" + urllib.parse.quote(event_id, safe="")
+    result_headers = {"Accept": "text/event-stream"}
+    if hf_token:
+        result_headers["Authorization"] = f"Bearer {hf_token}"
+    with _open_space_request(result_url, None, result_headers, hf_token) as response:
+        stream = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
+    if len(stream) > MAX_SPACE_RESPONSE_BYTES:
+        raise ValueError("Image Detector returned an unexpectedly large response.")
+
+    event_name = ""
+    data_lines = []
+    for line in stream.decode("utf-8").splitlines() + [""]:
+        if line.startswith("event:"):
+            event_name = line[6:].strip()
+        elif line.startswith("data:"):
+            data_lines.append(line[5:].lstrip())
+        elif not line:
+            if event_name == "complete" and data_lines:
+                try:
+                    return json.loads("\n".join(data_lines))
+                except json.JSONDecodeError as error:
+                    raise ValueError("Image Detector returned an invalid result.") from error
+            if event_name == "error":
+                raise ValueError("Image Detector could not process this image.")
+            event_name = ""
+            data_lines = []
+    raise ValueError("Image Detector did not complete the queued request.")
+
 
 def _normalize_result(result):
     if isinstance(result, dict):
