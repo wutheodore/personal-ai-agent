@@ -66,7 +66,23 @@ def _analyze_image(name, mime_type, image):
         headers=headers,
         method="POST",
     )
-    with urllib.request.urlopen(request, timeout=240) as response:
+    try:
+        response_context = urllib.request.urlopen(request, timeout=240)
+    except urllib.error.HTTPError as error:
+        # This Space is public. Retry without a possibly stale or unrelated token
+        # when Hugging Face rejects the authenticated request as unauthorized or
+        # hides the route behind a 404. Keep the retry body and endpoint identical.
+        if not hf_token or error.code not in (401, 403, 404):
+            raise
+        error.close()
+        public_request = urllib.request.Request(
+            PREDICT_URL,
+            data=body,
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        response_context = urllib.request.urlopen(public_request, timeout=240)
+    with response_context as response:
         raw = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
     if len(raw) > MAX_SPACE_RESPONSE_BYTES:
         raise ValueError("Image Detector returned an unexpectedly large response.")
