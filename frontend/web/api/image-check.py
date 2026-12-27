@@ -47,10 +47,10 @@ def _safe_name(value):
 def _analyze_image(name, mime_type, image):
     boundary = "----BriseisImageUpload" + uuid.uuid4().hex
     upload_body = (
-        f"--{boundary}\\r\\n"
-        f'Content-Disposition: form-data; name="files"; filename="{name}"\\r\\n'
-        f"Content-Type: {mime_type}\\r\\n\\r\\n"
-    ).encode("ascii") + image + f"\\r\\n--{boundary}--\\r\\n".encode("ascii")
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="files"; filename="{name}"\r\n'
+        f"Content-Type: {mime_type}\r\n\r\n"
+    ).encode("ascii") + image + f"\r\n--{boundary}--\r\n".encode("ascii")
     upload_request = urllib.request.Request(
         UPLOAD_URL,
         data=upload_body,
@@ -105,7 +105,7 @@ def _analyze_image(name, mime_type, image):
             data_lines.append(line[5:].lstrip())
         elif not line:
             if event_name == "complete":
-                return json.loads("\\n".join(data_lines))
+                return json.loads("\n".join(data_lines))
             if event_name == "error":
                 raise ValueError("Image Detector reported a prediction error.")
             event_name = None
