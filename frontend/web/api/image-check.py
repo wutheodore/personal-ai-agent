@@ -108,7 +108,7 @@ def _analyze_image(name, mime_type, image):
         elif not line:
             if event_name == "complete" and data_lines:
                 try:
-                    return json.loads("\\n".join(data_lines))
+                    return json.loads("\n".join(data_lines))
                 except json.JSONDecodeError as error:
                     raise ValueError("Image Detector returned an invalid result.") from error
             if event_name == "error":
@@ -116,6 +116,8 @@ def _analyze_image(name, mime_type, image):
             event_name = ""
             data_lines = []
     raise ValueError("Image Detector did not complete the queued request.")
+
+
 def _normalize_result(result):
     if isinstance(result, dict):
         analysis = result.get("output")
