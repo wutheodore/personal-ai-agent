@@ -10,8 +10,7 @@ import uuid
 from http.server import BaseHTTPRequestHandler
 
 SPACE_ORIGIN = "https://galactus616-image-checker-newest-09-12-2026.hf.space"
-UPLOAD_URL = SPACE_ORIGIN + "/gradio_api/upload"
-PREDICT_URL = SPACE_ORIGIN + "/gradio_api/call/v2/predict"
+PREDICT_URL = SPACE_ORIGIN + "/run/predict"
 MAX_BODY_BYTES = 4_100_000
 MAX_IMAGE_BYTES = 2_800_000
 MAX_SPACE_RESPONSE_BYTES = 2_000_000
@@ -45,72 +44,29 @@ def _safe_name(value):
 
 
 def _analyze_image(name, mime_type, image):
-    boundary = "----BriseisImageUpload" + uuid.uuid4().hex
-    upload_body = (
-        f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="files"; filename="{name}"\r\n'
-        f"Content-Type: {mime_type}\r\n\r\n"
-    ).encode("ascii") + image + f"\r\n--{boundary}--\r\n".encode("ascii")
-    upload_request = urllib.request.Request(
-        UPLOAD_URL,
-        data=upload_body,
-        headers={
-            "Content-Type": f"multipart/form-data; boundary={boundary}",
-            "Accept": "application/json",
-        },
-        method="POST",
-    )
-    with urllib.request.urlopen(upload_request, timeout=60) as response:
-        upload_raw = response.read(64_000)
-    uploaded = json.loads(upload_raw.decode("utf-8"))
-    if not isinstance(uploaded, list) or not uploaded or not isinstance(uploaded[0], str):
-        raise ValueError("Image Detector upload returned an unexpected response.")
-
-    predict_body = json.dumps({
-        "data": [{
-            "path": uploaded[0],
+    encoded = base64.b64encode(image).decode("ascii")
+    body = json.dumps({
+        "image": {
+            "path": None,
+            "url": f"data:{mime_type};base64,{encoded}",
+            "size": len(image),
+            "orig_name": name,
+            "mime_type": mime_type,
+            "is_stream": False,
             "meta": {"_type": "gradio.FileData"},
-        }]
+        }
     }).encode("utf-8")
-    predict_request = urllib.request.Request(
+    request = urllib.request.Request(
         PREDICT_URL,
-        data=predict_body,
+        data=body,
         headers={"Content-Type": "application/json", "Accept": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(predict_request, timeout=60) as response:
-        predict_raw = response.read(64_000)
-    prediction = json.loads(predict_raw.decode("utf-8"))
-    event_id = prediction.get("event_id") if isinstance(prediction, dict) else None
-    if not isinstance(event_id, str) or not event_id:
-        raise ValueError("Image Detector did not return a prediction event.")
-
-    result_url = SPACE_ORIGIN + "/gradio_api/call/predict/" + urllib.parse.quote(event_id, safe="")
-    result_request = urllib.request.Request(
-        result_url,
-        headers={"Accept": "text/event-stream"},
-        method="GET",
-    )
-    with urllib.request.urlopen(result_request, timeout=240) as response:
+    with urllib.request.urlopen(request, timeout=240) as response:
         raw = response.read(MAX_SPACE_RESPONSE_BYTES + 1)
     if len(raw) > MAX_SPACE_RESPONSE_BYTES:
         raise ValueError("Image Detector returned an unexpectedly large response.")
-
-    event_name = None
-    data_lines = []
-    for line in raw.decode("utf-8").splitlines() + [""]:
-        if line.startswith("event:"):
-            event_name = line[6:].strip()
-        elif line.startswith("data:"):
-            data_lines.append(line[5:].lstrip())
-        elif not line:
-            if event_name == "complete":
-                return json.loads("\n".join(data_lines))
-            if event_name == "error":
-                raise ValueError("Image Detector reported a prediction error.")
-            event_name = None
-            data_lines = []
-    raise ValueError("Image Detector did not complete the prediction.")
+    return json.loads(raw.decode("utf-8"))
 
 def _normalize_result(result):
     if isinstance(result, dict):
