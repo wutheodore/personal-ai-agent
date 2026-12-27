@@ -56,10 +56,14 @@ def _analyze_image(name, mime_type, image):
             "meta": {"_type": "gradio.FileData"},
         }
     }).encode("utf-8")
+    headers = {"Content-Type": "application/json", "Accept": "application/json"}
+    hf_token = os.environ.get("HF_TOKEN", "").strip()
+    if hf_token:
+        headers["Authorization"] = f"Bearer {hf_token}"
     request = urllib.request.Request(
         PREDICT_URL,
         data=body,
-        headers={"Content-Type": "application/json", "Accept": "application/json"},
+        headers=headers,
         method="POST",
     )
     with urllib.request.urlopen(request, timeout=240) as response:
@@ -141,6 +145,8 @@ class handler(BaseHTTPRequestHandler):
             print(f"Image Detector request failed: HTTP {error.code}")
             if error.code in (401, 403):
                 return self._send(502, {"error": "Image Detector denied the request. Check the Hugging Face Space access settings."})
+            if error.code == 404:
+                return self._send(502, {"error": "Hugging Face could not find or authorize the Image Detector Space. Check HF_TOKEN and Space access."})
             if error.code == 413:
                 return self._send(413, {"error": "Image Detector rejected the image because it is too large."})
             if error.code == 422:
